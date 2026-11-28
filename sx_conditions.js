@@ -102,6 +102,7 @@ const SX_CONDITIONS = [
     {id:'ta_ma',name:'이동평균선',conditions:[
       {id:'price_vs_ma',name:'MA 대비 가격',type:'select',options:['설정안함','MA5 위','MA5 아래','MA20 위','MA20 아래','MA60 위','MA60 아래','MA120 위','MA120 아래'],default:'설정안함',source:'calc_candle',desc:'현재가의 이동평균선 대비 위치 - MA60↑=중기 추세 위'},
       {id:'ma_arrangement',name:'MA 배열',type:'select',options:['설정안함','정배열 (3개)','정배열 (4개)','역배열 (3개)','역배열 (4개)'],default:'설정안함',source:'calc_candle',desc:'단기>중기>장기 순서 - 정배열=상승추세, 역배열=하락추세 (4개=더 강한 신호)'},
+      {id:'ma_settle',name:'돌파 후 안착 · 이탈 확정',type:'select',options:['설정안함','20선 돌파 후 안착','20선 돌파 후 안착 (20선 ↗)','60선 돌파 후 안착','60선 돌파 후 안착 (60선 ↗)','10선 이탈 확정','20선 이탈 확정','60선 이탈 확정'],default:'설정안함',source:'calc_candle',desc:'최근 N봉 안에 신호 — 안착 = 앞 봉 종가 ≤ 선 · 돌파 봉 종가 > 선 · 다음 봉 종가도 > 선 / 이탈 확정 = 앞 봉 종가 ≥ 선 · 이탈 봉 종가 < 선 · 다음 봉 종가도 < 선 · ↗ = 그 선이 3봉 전보다 높음(📐 기울기 칩과 같은 식) · 잰 결과(2026-11-28 · 일봉 3시장): 이 꼴로 사고팔면 KR · US 같은 비율 그냥 두기보다 못했음 · 60선 ↗ 는 KR 에서 끈 것보다 나았음(US 는 3봉만) · 읽기 도움 · 판정 아님'},   // [S1964]
     ]},
     {id:'ta_trend',name:'추세지표',conditions:[
       {id:'macd_signal',name:'MACD 시그널',type:'select',options:['설정안함','MACD > Signal (매수)','MACD < Signal (매도)'],default:'설정안함',source:'calc_candle',desc:'MACD vs 시그널선 현재 상태 - 매수=상승 모멘텀 유지. cross는 골든크로스 폴더의 gc_macd 참조'},
@@ -411,6 +412,7 @@ const COIN_CONDITIONS = [
     {id:'ta_ma',name:'이동평균선',conditions:[
       {id:'price_vs_ma',name:'MA 대비 가격',type:'select',options:['설정안함','MA5 위','MA5 아래','MA20 위','MA20 아래','MA60 위','MA60 아래','MA120 위','MA120 아래'],default:'설정안함',source:'calc_candle',desc:'현재가의 이동평균선 대비 위치 - MA60↑=중기 추세 위'},
       {id:'ma_arrangement',name:'MA 배열',type:'select',options:['설정안함','정배열 (3개)','정배열 (4개)','역배열 (3개)','역배열 (4개)'],default:'설정안함',source:'calc_candle',desc:'단기>중기>장기 순서 - 정배열=상승추세, 역배열=하락추세 (4개=더 강한 신호)'},
+      {id:'ma_settle',name:'돌파 후 안착 · 이탈 확정',type:'select',options:['설정안함','20선 돌파 후 안착','20선 돌파 후 안착 (20선 ↗)','60선 돌파 후 안착','60선 돌파 후 안착 (60선 ↗)','10선 이탈 확정','20선 이탈 확정','60선 이탈 확정'],default:'설정안함',source:'calc_candle',desc:'최근 N봉 안에 신호 — 안착 = 앞 봉 종가 ≤ 선 · 돌파 봉 종가 > 선 · 다음 봉 종가도 > 선 / 이탈 확정 = 앞 봉 종가 ≥ 선 · 이탈 봉 종가 < 선 · 다음 봉 종가도 < 선 · ↗ = 그 선이 3봉 전보다 높음(📐 기울기 칩과 같은 식) · 잰 결과(2026-11-28 · 일봉 3시장): 이 꼴로 사고팔면 KR · US 같은 비율 그냥 두기보다 못했음 · 60선 ↗ 는 KR 에서 끈 것보다 나았음(US 는 3봉만) · 읽기 도움 · 판정 아님'},   // [S1964]
       {id:'ma_disparity',name:'MA 이격도',type:'select',options:['설정안함','MA20 +5%↑ 과열','MA20 -5%↓ 침체','MA60 +10%↑ 과열','MA60 -10%↓ 침체','MA20 근접 (±2%)','MA60 근접 (±2%)'],default:'설정안함',source:'calc_candle',desc:'이동평균선 대비 거리 - 과열=조정 가능, 침체=반등 가능, 근접=추세 추종'},
     ]},
     {id:'ta_trend',name:'추세지표',conditions:[
@@ -689,6 +691,7 @@ const US_CONDITIONS = [
     {id:'ta_ma',name:'이동평균선',conditions:[
       {id:'price_vs_ma',name:'MA 대비 가격',type:'select',options:['설정안함','MA5 위','MA5 아래','MA20 위','MA20 아래','MA60 위','MA60 아래','MA120 위','MA120 아래'],default:'설정안함',source:'calc_candle',desc:'현재가의 이동평균선 대비 위치 - MA60↑=중기 추세 위'},
       {id:'ma_arrangement',name:'MA 배열',type:'select',options:['설정안함','정배열 (3개)','정배열 (4개)','역배열 (3개)','역배열 (4개)'],default:'설정안함',source:'calc_candle',desc:'단기>중기>장기 순서 - 정배열=상승추세, 역배열=하락추세 (4개=더 강한 신호)'},
+      {id:'ma_settle',name:'돌파 후 안착 · 이탈 확정',type:'select',options:['설정안함','20선 돌파 후 안착','20선 돌파 후 안착 (20선 ↗)','60선 돌파 후 안착','60선 돌파 후 안착 (60선 ↗)','10선 이탈 확정','20선 이탈 확정','60선 이탈 확정'],default:'설정안함',source:'calc_candle',desc:'최근 N봉 안에 신호 — 안착 = 앞 봉 종가 ≤ 선 · 돌파 봉 종가 > 선 · 다음 봉 종가도 > 선 / 이탈 확정 = 앞 봉 종가 ≥ 선 · 이탈 봉 종가 < 선 · 다음 봉 종가도 < 선 · ↗ = 그 선이 3봉 전보다 높음(📐 기울기 칩과 같은 식) · 잰 결과(2026-11-28 · 일봉 3시장): 이 꼴로 사고팔면 KR · US 같은 비율 그냥 두기보다 못했음 · 60선 ↗ 는 KR 에서 끈 것보다 나았음(US 는 3봉만) · 읽기 도움 · 판정 아님'},   // [S1964]
       {id:'ma_disparity',name:'MA 이격도',type:'select',options:['설정안함','MA20 +5%↑ 과열','MA20 -5%↓ 침체','MA60 +10%↑ 과열','MA60 -10%↓ 침체','MA20 근접 (±2%)','MA60 근접 (±2%)'],default:'설정안함',source:'calc_candle',desc:'이동평균선 대비 거리 - 과열=조정 가능, 침체=반등 가능, 근접=추세 추종'},
     ]},
     {id:'ta_trend',name:'추세지표',conditions:[
