@@ -30248,8 +30248,8 @@ function _renderAnalTfChips(){
   const _ax5Dot = (s, px) => (s == null) ? '' : `<span class="atf-icon" data-ax5="${s}" title="일봉 5축 종합 ${s}" style="display:inline-block;width:${px}px;height:${px}px;border-radius:50%;background:${_axColor(s)};vertical-align:-1px"></span>`;
   let h = '';
   tfs.forEach(t => {
-    // KIS 미연결 시 60분 비활성
-    const disabled = (mkt==='kr' && t.k==='60m' && !window._kisEnabled);
+    // [S1969] 📈 KR 60분 = 야후 60분봉 — 한투 키 없어도 켬(옛: KIS 미연결 시 60분 비활성)
+    const disabled = false;
     const active = (t.k === _analTF);
     const cacheHit = _analTFCache[t.k];
     // [S357] 캐시된 TF의 5분류 컬러동그라미 표시 (verdict 아이콘 → 지표분포 5분류 dot로 교체) → [S1889] 걷음 · 일봉 칩에만 5축 종합 점(위 도우미)
@@ -30274,6 +30274,9 @@ function _renderAnalTfChips(){
     const cur = _analTFCache[_analTF];
     vEl.innerHTML = (_analTF === 'day') ? _ax5Dot(_ax5(cur), 13) : '';   // [S1889] (분석탭 기준표 v6 기준 8 · 사용자 2026-11-06 06:04)
   }
+  // [S1969] 📈 출처 글 — KR 60분일 때만 '야후 · 20분 늦음'(TF 줄 오른쪽 · 작은 회색 · 시안 A · 사용자 2026-11-30 13:24)
+  const sEl = document.getElementById('analTfSrc');
+  if(sEl){ const _on = (mkt === 'kr' && _analTF === '60m'); sEl.textContent = _on ? '야후 · 20분 늦음' : ''; sEl.style.display = _on ? '' : 'none'; }
 }
 
 // TF 전환 핸들러
@@ -30320,7 +30323,7 @@ async function _fetchMultiTfBackground(stock){
                         : ((mkt==='kr' && window._kisEnabled) ? 500 : 200);
 
   // 기본 TF는 runAnalysis에서 처리하므로 제외
-  const otherTfs = tfs.filter(t => t.k !== _analTF && !(mkt==='kr' && t.k==='60m' && !window._kisEnabled));
+  const otherTfs = tfs.filter(t => t.k !== _analTF);   // [S1969] KR 60분 = 야후 60분봉 — 한투 키 없어도 받음(옛: KIS 미연결 시 60분 뺌)
 
   // [S478] 로딩 ↻ 표시 — 실제 fetch 대상(캐시 만료/없음)만 로딩셋 등록 후 칩 즉시 갱신. 캐시 유효 TF는 이미 dot이므로 제외.
   const _toLoad = otherTfs.filter(t => { const e = _analTFCache[t.k]; return !(e && Date.now() - e.timestamp < 14400000); });
