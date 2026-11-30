@@ -934,8 +934,63 @@ function _btVinClip(rows, v){
 
 // ── BT용 캔들 fetch (Yahoo Finance 경유) ──
 let _btCandleCache = {};
+// [S1969] 📈 60분봉 = 야후 60분봉(KR · US) — 분석탭 차트(sx_screener.html fetchCandles)와 카드(btFetchCandlesKR · btFetchCandlesYF)가 같은 함수를 씀
+//   〔왜〕 KR 60분은 한투 당일 1분봉 30개(60분이 아니라 납작한 차트)였고, 카드 쪽 60분은 네이버 · 야후 받기 맵에 60분이 없어 **일봉**을 60분 자리에 줬다(KR · US)
+//   〔길〕 워커 /proxy 경유 · nocache=1(워커 야후 캐시 시간이 미국장 기준이라 한국장 중 최대 6시간 낡음 → 60분만 캐시 안 씀 · KV 쓰기 없음) · 야후 KR 시세 20분 늦음(help.yahoo.com SLN2310)
+//   〔기호〕 KR 코스닥 .KQ · 그 밖 .KS — .KS 로 물은 코스닥은 야후가 하루 한 봉(09:00)을 60분봉처럼 준다(1시간봉 자료 받을 때 겪음 · offline/h1bar) → 하루 봉 수 중앙 < 2 면 다른 접미로 한 번 더
+//   〔봉 시각〕 거래소 현지 'YYYY-MM-DD HH:MM'(야후 exchangeTimezoneName · 서머타임 반영) · 격자(KR 정시 09 ~ 14 · US 30분 09:30 ~ 15:30) 밖 봉(지금 진행 중 한 점 · KR 15시 종가 한 점 · US 단축장 끝 한 점)은 그날 바로 앞 봉에 합침(종가 = 그 값 · 고저 넓힘 · 거래량 더함)
+//   〔기간〕 count 봉 ≈ count ÷ 하루 봉 수(KR 6 · US 7) 거래일 → 달력일 ×1.5 + 10(야후 60분봉 730일 안)
+const _SXYF60_TZF = {};
+function _sxYf60Loc(t, tz){ const f = _SXYF60_TZF[tz] || (_SXYF60_TZF[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }));
+  const p = {}; f.formatToParts(new Date(t * 1000)).forEach(function(x){ p[x.type] = x.value; }); return p.year + '-' + p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute; }
+function _sxYf60Sfx(code){   // 첫 접미 — 코스닥 .KQ · 그 밖(코스피 · ETF · 모름) .KS
+  try{ if(typeof currentAnalStock !== 'undefined' && currentAnalStock && currentAnalStock.code === code && typeof _isKosdaqStock === 'function') return _isKosdaqStock(currentAnalStock) ? '.KQ' : '.KS'; }catch(_e1){}
+  try{ if(typeof _isKosdaqStock === 'function' && _isKosdaqStock({ code: code })) return '.KQ'; }catch(_e2){}
+  try{ const kq = JSON.parse(localStorage.getItem('ORACLE_KOSDAQ') || '[]'); if(kq.some(function(s){ return s && s.code === code; })) return '.KQ'; }catch(_e3){}
+  return '.KS'; }
+function _sxYf60PerDay(rows){ const m = {}; rows.forEach(function(r){ const d = r.date.slice(0, 10); m[d] = (m[d] || 0) + 1; }); const v = Object.keys(m).map(function(k){ return m[k]; }).sort(function(a, b){ return a - b; }); return v.length ? v[v.length >> 1] : 0; }
+function _sxYf60Grid(rows, mk){ const out = [];
+  rows.forEach(function(r){ const hh = +r.date.slice(11, 13), mm = +r.date.slice(14, 16), pv = out.length ? out[out.length - 1] : null;
+    const on = (mk === 'us') ? (mm === 30 && hh >= 9 && hh <= 15) : (mm === 0 && hh >= 9 && hh <= 14);
+    if(on && !(pv && pv.date === r.date)){ out.push({ date: r.date, open: r.open, high: r.high, low: r.low, close: r.close, volume: r.volume }); return; }
+    if(pv && pv.date.slice(0, 10) === r.date.slice(0, 10)){ pv.high = Math.max(pv.high, r.high); pv.low = Math.min(pv.low, r.low); pv.close = r.close; pv.volume += r.volume; } });   // 그날 앞 봉이 없으면 버림
+  return out; }
+async function _sxYf60Get(sym, p1, p2){
+  const yf = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(sym) + '?interval=60m&period1=' + p1 + '&period2=' + p2;
+  const res = await fetch(BT_PROXY + '/proxy?nocache=1&url=' + encodeURIComponent(yf), { signal: AbortSignal.timeout(15000), cache: 'no-store' });
+  if(!res.ok) return null;
+  const j = await res.json(), x = j && j.chart && j.chart.result && j.chart.result[0];
+  if(!x || !Array.isArray(x.timestamp)) return null;
+  const q = (x.indicators && x.indicators.quote && x.indicators.quote[0]) || {}, tz = (x.meta && x.meta.exchangeTimezoneName) || 'Asia/Seoul', rows = [];
+  x.timestamp.forEach(function(t, i){ const o = +((q.open || [])[i]), h = +((q.high || [])[i]), l = +((q.low || [])[i]), c = +((q.close || [])[i]), v = +((q.volume || [])[i]) || 0;
+    if(c > 0 && h > 0 && l > 0 && o > 0 && h >= l && h >= c && l <= c) rows.push({ date: _sxYf60Loc(t, tz), open: o, high: h, low: l, close: c, volume: v }); });
+  rows.sort(function(a, b){ return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+  return rows; }
+async function _sxYf60(code, mk, count, vintage){   // 스크리너 꼴 {date, open, high, low, close, volume} · 없으면 null
+  mk = (mk === 'us') ? 'us' : 'kr'; count = count || 600;
+  const now = Math.floor(Date.now() / 1000), y = _btVinYmd(vintage);
+  const p2 = y ? Math.min(now, Math.floor(Date.UTC(+y.slice(0, 4), +y.slice(4, 6) - 1, +y.slice(6, 8) + 1) / 1000)) : now;
+  const days = Math.ceil(count / (mk === 'us' ? 7 : 6) * 1.5) + 10, p1 = Math.max(p2 - days * 86400, now - 729 * 86400);
+  if(!(p1 < p2)) return null;
+  let syms; if(mk === 'us') syms = [code]; else { const s1 = _sxYf60Sfx(code); syms = [code + s1, code + (s1 === '.KQ' ? '.KS' : '.KQ')]; }
+  for(const sym of syms){ let r = null; try{ r = await _sxYf60Get(sym, p1, p2); }catch(_e){ r = null; }
+    if(!r || !r.length) continue;
+    const g = _btVinClip(_sxYf60Grid(r, mk), vintage);
+    if(_sxYf60PerDay(g) < 2) continue;   // 하루 한 봉 = 60분봉 아님(.KS 로 물은 코스닥) → 다음 접미
+    return g.slice(-count); }
+  return null; }
+async function _sxYf60Bt(code, mk, count, vintage){   // BT 꼴 {t, date, o, h, l, c, v} · 5분 캐시(_btCandleCache · 봉 수 모자라면 다시)
+  const ck = 'yf60_' + mk + '_' + code + _btVinKey(vintage);
+  if(_btCandleCache[ck] && Date.now() - _btCandleCache[ck].ts < 300000 && _btCandleCache[ck].data.length >= count) return _btCandleCache[ck].data.slice(-count);
+  const r = await _sxYf60(code, mk, count, vintage);
+  if(!r || r.length < 30) throw new Error('야후 60분봉 부족 (' + (r ? r.length : 0) + '봉)');
+  const rows = r.map(function(x){ return { t: x.date, date: x.date, o: x.open, h: x.high, l: x.low, c: x.close, v: x.volume }; }).filter(_btIsValidCandle);
+  _btCandleCache[ck] = { data: rows, ts: Date.now() };
+  return rows.slice(-count); }
+
 async function btFetchCandlesYF(code, tf, count, vintage){
   tf = tf||'day';
+  if(tf === '60m') return _sxYf60Bt(code, /^\d{6}$/.test(code) ? 'kr' : 'us', count, vintage);   // [S1969] 📈 60분 = 야후 60분봉(옛: 맵에 60분이 없어 일봉 '1d' 를 60분 자리에 줬다)
   const yfTf = {day:'1d',week:'1wk',month:'1mo'}[tf]||'1d';
   const _vk = _btVinKey(vintage);   // [S1076]
   //   vintage 시 창을 넓힘 — 과거 기준일에서 다시 count봉을 뒤로 확보해야 하므로 5y로는 모자랄 수 있음.
@@ -1122,6 +1177,7 @@ function _btNormalizeRows(rows){
 // S93: 국내주식 KIS 우선 → 네이버 폴백 (스크리너 fetchCandles와 동일 소스)
 async function btFetchCandlesKR(code, tf, count, vintage){
   tf = tf||'day';
+  if(tf === '60m') return _sxYf60Bt(code, 'kr', count, vintage);   // [S1969] 📈 KR 60분 = 야후 60분봉(옛: 한투는 일 · 주 · 월만 · 네이버 맵에 60분이 없어 일봉을 60분 자리에 줬다)
   const cacheKey = `kr_kis_${code}_${tf}${_btVinKey(vintage)}`;   // [S1076]
   if(_btCandleCache[cacheKey] && Date.now()-_btCandleCache[cacheKey].ts<300000 && _btCandleCache[cacheKey].data.length>=count)
     return _btCandleCache[cacheKey].data.slice(-count);   // [S641] 캐시 봉수<요청봉수면 재fetch (count 미포함 키 → 짧은 캐시 재사용 버그 차단)
