@@ -572,6 +572,7 @@ body{font-family:'Noto Sans KR','Outfit',sans-serif;background:var(--bg);color:v
 .dm-chg.up{color:var(--c-red);}   /* [S961] 시세 상승=빨강(한국식) */
 .dm-chg.dn{color:var(--c-blue);}  /* 하락=파랑 */
 .dm-chg.mut{color:var(--text3);}
+/* [S1968] 숫자 고정폭 — 시세 목록의 값 · 등락률 칸(Outfit · 세로로 줄 섬) · offline/design/DESIGN.md */ .dm-val,.dm-chg{font-variant-numeric:tabular-nums}
 
 /* [S961] S291 A/B 이중 컨벤션 폐기 — 시세 전면 한국식(상승=빨강/하락=파랑)으로 통일.
    base 규칙(.dc-summary/.dm-chg의 .up=빨강/.dn=파랑)이 곧 한국식이라, 기존 원자재/매크로 오버라이드는 불필요 → 제거. */
