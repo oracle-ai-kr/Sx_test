@@ -2105,15 +2105,51 @@ const _AXIS_DISCRETE = {
   //  [S1373] 심리도 — `Psycho.zone`의 교과서 문턱을 5단계로. 12봉 중 상승일 비율(값 간격 8.3).
   'rel.psycho':    v => v >= 75 ? 90 : (v >= 60 ? 70 : (v <= 25 ? 10 : (v <= 40 ? 30 : 50))),
 };
+//  [S1972] 60분 · 4시간 5분위 경계 — S1971 에서 잼(offline/s1971 · 같은 하네스로 7월 일봉 경계를 kr · us 글자 그대로 되살림 · 파이썬 검산 다름 0)
+//    봉 = 앱이 받는 봉 그대로(KR · US 야후 60분봉 격자 · 코인 업비트 60분봉 · 코인 4시간 = 60분봉을 업비트 240분 칸으로 묶음) · 틀 = S1373 과 같음(600봉 토막 · 250 ~ 끝−15 · STRIDE 5)
+//    자리수(dec)는 _AXIS_EDGES 것 · 표에 없는 시장 · TF(US 4시간 · 30분 등)는 일봉 경계(종전 그대로) · 주 · 월은 5축 줄을 안 그림(S1970)
+const _AXIS_EDGES_TF = {   // [S1972]
+  '60m': {
+    'pos.disp20': { kr:[-2.6, -0.8, 0.5, 2.3], us:[-1.3, -0.3, 0.5, 1.5], coin:[-1.5, -0.5, 0.2, 1.2] },
+    'pos.disp60': { kr:[-4.6, -1.5, 0.9, 4.5], us:[-2.4, -0.4, 1.1, 3], coin:[-2.8, -1, 0.3, 2] },
+    'pos.struct20': { kr:[13.9, 32.3, 54.5, 76.2], us:[19.5, 41.5, 64.7, 84.6], coin:[18.2, 35, 54.5, 75.7] },
+    'pos.struct60': { kr:[13.9, 32.5, 54.9, 77], us:[20, 43.6, 67.1, 85.8], coin:[16.7, 32.5, 50.5, 72.4] },
+    'pos.vwapGap': { kr:[-2.81, -1.03, 0.25, 1.9], us:[-1.32, -0.3, 0.5, 1.53], coin:[-1.6, -0.58, 0.15, 1.05] },
+    'pos.pivotPos': { kr:[33.3, 44.4, 52.3, 64.4], us:[32.5, 45.8, 55.6, 68.8], coin:[31.4, 44.4, 55.3, 67.5] },
+    'vol.atrPct': { kr:[1.13, 1.47, 1.87, 2.5], us:[0.64, 0.8, 1, 1.35], coin:[0.82, 1.06, 1.32, 1.75] },
+    'vol.bbWidth': { kr:[3.07, 4.72, 6.83, 10.52], us:[2.44, 3.52, 5.01, 7.72], coin:[1.71, 2.47, 3.42, 5.13] },
+    'trend.pct20': { kr:[-4.6, -1.4, 0.9, 4.4], us:[-2.4, -0.5, 0.9, 2.8], coin:[-2.7, -0.9, 0.4, 2.1] },
+    'trend.adx': { kr:[19, 23.9, 29.4, 37.6], us:[18.6, 23.2, 28.5, 36.3], coin:[16.7, 21.4, 26.8, 34.9] },
+    'trend.conv': { kr:[1.59, 2.51, 3.56, 5.09], us:[1.66, 2.67, 3.89, 5.66], coin:[1.19, 1.9, 2.69, 3.83] },
+    'flow.volRatio': { kr:[0.48, 0.69, 0.95, 1.42], us:[0.56, 0.73, 0.97, 1.38], coin:[0.32, 0.58, 0.9, 1.47] },
+  },
+  '240m': {
+    'pos.disp20': { coin:[-3, -1.2, 0.2, 2.2] },
+    'pos.disp60': { coin:[-6.2, -2.9, -0.3, 3.2] },
+    'pos.struct20': { coin:[16.7, 31.5, 50, 71.4] },
+    'pos.struct60': { coin:[13.6, 26.1, 42.8, 65.6] },
+    'pos.vwapGap': { coin:[-3.42, -1.47, -0.05, 1.76] },
+    'pos.pivotPos': { coin:[32.7, 44.4, 53.2, 64.8] },
+    'vol.atrPct': { coin:[1.68, 2.12, 2.6, 3.42] },
+    'vol.bbWidth': { coin:[3.19, 4.7, 6.56, 9.72] },
+    'trend.pct20': { coin:[-5.4, -2.1, 0.4, 3.9] },
+    'trend.adx': { coin:[17.2, 22.2, 27.8, 36.1] },
+    'trend.conv': { coin:[1.32, 2.07, 2.92, 4.12] },
+    'flow.volRatio': { coin:[0.36, 0.59, 0.88, 1.38] },
+  },
+};
+const _AXIS_TF_INFO = {"60m":{"kr":{"n":186,"from":"2023-11","to":"2026-11-27"},"us":{"n":95,"from":"2024-01","to":"2026-11-27"},"coin":{"n":111,"from":"2023-11","to":"2026-11-30"}},"240m":{"coin":{"n":111,"from":"2023-11","to":"2026-11-29"}}};   // [S1972] 그 경계를 잰 종목 수 · 기간(from 월 · to 마지막 봉 날짜 = 빈티지)
+function _axisTfHas(mkt, tf){ try{ const T = tf && _AXIS_EDGES_TF[tf]; return !!(T && T['vol.atrPct'] && T['vol.atrPct'][mkt]); }catch(_e1972){ return false; } }   // [S1972] 이 시장 · TF 에 그 TF 경계가 있나
 //  원값 → 5단계 분위값(10/30/50/70/90). 경계 없거나 값 없으면 `null`(축 평균에서 빠진다).
 //  ⚠**계단이지 연속 백분위가 아니다**(SPEC §5 정정) — 기존 `disp`/`slope`/`conv` 관용구와 같은 형태이며,
 //    경계값만 각인하면 되어 산출물이 작고, 과도한 정밀도 주장을 피한다.
-function _axisQ(key, raw, mkt){
+function _axisQ(key, raw, mkt, tf){   // [S1972] tf — 그 TF 경계가 있으면 그것(없으면 일봉)
   if(raw == null || !isFinite(raw)) return null;
   const D = _AXIS_DISCRETE[key];
   if(D) return D(raw);
   const E = _AXIS_EDGES[key]; if(!E) return null;
-  const ed = E[mkt] || E.kr; if(!ed) return null;
+  const _T1972 = (tf && _AXIS_EDGES_TF[tf] && _AXIS_EDGES_TF[tf][key]) ? _AXIS_EDGES_TF[tf][key][mkt] : null;   // [S1972]
+  const ed = _T1972 || E[mkt] || E.kr; if(!ed) return null;   // [S1972] 그 TF 경계 먼저
   const m = Math.pow(10, E.dec), v = Math.round(raw * m) / m;
   return 10 + ((v > ed[0] ? 1 : 0) + (v > ed[1] ? 1 : 0) + (v > ed[2] ? 1 : 0) + (v > ed[3] ? 1 : 0)) * 20;
 }
@@ -2252,12 +2288,13 @@ function calcAllScreener(rows, tf) {
     R.q = { pos:{}, vol:{}, trend:{}, flow:{}, rel:{} };
     for(const _a of ['pos','vol','trend','flow','rel']){
       for(const _f in R[_a]){
-        const _v = _axisQ(_a + '.' + _f, R[_a][_f], _mk1373);
+        const _v = _axisQ(_a + '.' + _f, R[_a][_f], _mk1373, tf);   // [S1972] 그 TF 경계
         if(_v != null) R.q[_a][_f] = _v;
       }
     }
     R._mkt = _mk1373;
-    R._vintage = '2026-07-01';   // [S1373] 경계 빈티지 — SPEC §6 명시 의무
+    R._edgeTf = _axisTfHas(_mk1373, tf) ? tf : 'day';   // [S1972] 어느 TF 경계로 매겼나
+    R._vintage = (R._edgeTf !== 'day') ? _AXIS_TF_INFO[tf][_mk1373].to : '2026-07-01';   // [S1373] 경계 빈티지 — SPEC §6 명시 의무 · [S1972] 그 TF 경계면 그 빈티지
     //  결측 진단: 축별 산출 개수(③단계 집계가 축 전체 결측을 `–`로 처리할 때 쓴다)
     R._n = { pos:Object.keys(R.pos).length, vol:Object.keys(R.vol).length, trend:Object.keys(R.trend).length,
              flow:Object.keys(R.flow).length, rel:Object.keys(R.rel).length };
@@ -4250,6 +4287,7 @@ SXE.calcRS = function(stockCloses, indexCloses){
 //
 //  인자: `R` = `_axisRaw` · `rs` = `{rs20, rs60}`(엔진 밖 주입 — 지수 시세가 필요하다. 없으면 생략)
 SXE._axisQ = _axisQ;              // [S1374] 분위 매핑 노출 — 화면(④단계)이 재료별 분위를 다시 계산할 때 쓴다
+SXE._AXIS_EDGES_TF = _AXIS_EDGES_TF; SXE._AXIS_TF_INFO = _AXIS_TF_INFO; SXE._axisTfHas = _axisTfHas;   // [S1972] 60분 · 4시간 경계 · 기준 배지 글
 SXE._AXIS_EDGES = _AXIS_EDGES;    // [S1374] 경계표 노출 — 패널이 '이 시장 상위 N%' 를 적을 때 참조
 SXE.calcAxisScore = function(R, rs){
   if(!R || !R.q) return null;
