@@ -1079,7 +1079,13 @@ SXI.summary = function(action, score, reasons, ind, verdictAction, regime, opts)
     }catch(_e1381){}
     return null;
   })();
-  if(_ax1381&&typeof _ax1381.score==='number'&&_ax1381.axes){
+  //  ★[S1970] 주봉 · 월봉은 5축 경계를 안 쟀다 — 전광판 5축 줄을 뺀 것(시안 ① B · 사용자 2026-12-01 18:42)과 같이 5축 종합 머리말 · 축 단서 줄도 뺀다
+  const _tf1970=(typeof _analTF!=='undefined'&&_analTF)?_analTF:'day';
+  if((_tf1970==='week'||_tf1970==='month')&&_ax1381&&typeof _ax1381.score==='number'){
+    stateLine='5축은 일봉 · 60분에서 봐요 — '+(_tf1970==='week'?'주봉':'월봉')+' 경계는 안 쟀어요';
+    tone='neutral';
+  }
+  else if(_ax1381&&typeof _ax1381.score==='number'&&_ax1381.axes){
     const _KO1381={pos:'자리',vol:'흔들림',trend:'추세',flow:'수급',rel:'상대·심리'};
     const _ORD1381=['pos','vol','trend','flow','rel'];
     const _s1381=_ax1381.score;
