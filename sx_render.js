@@ -25748,11 +25748,14 @@ if(typeof window!=='undefined') window._sxFoldTg = function(el, key){ try{ if(!w
 //   전광판 5축 도넛 아래 회색 패널(재료 표 · 뜻 · 기준) — 요약 줄 = 열린 축 이름 · 값 · 재료 수 · 도넛을 누르면 그 축으로 펼침(_axSelect)
 // [S1891] [일봉기준] 배지 — 5축 경계(분위 _AXIS_EDGES)는 일봉 스냅으로 쟀다 → 일봉이 아닌 TF(60분 · 4시간 · 주봉 · 월봉)에서 5축 값을 보여 주는 자리에 붙임 · 누르면 한 줄 설명 (분석탭 기준표 v8 기준 8 · 사용자 2026-11-06 10:24 · 10:33)
 //   꼴 = 측정 배지(_itpBadge '미측정')와 같은 흐린 테두리 글 · 일봉에서는 빈 글 · 값 · 계산 · 판정 그대로
+// [S1972] 그 TF 경계(S1971 · 60분 KR · US · 코인 · 4시간 코인)가 있으면 배지 = [60분봉기준] · [4시간봉기준](누르면 잰 종목 수 · 기간) · 없으면 종전 [일봉기준] (시안 · 사용자 2026-12-01 22:20)
+function _axRulerTf(){ try{ const _mk = (typeof currentMarket !== 'undefined' && currentMarket) ? currentMarket : 'kr'; return !!(typeof _analTF !== 'undefined' && _analTF && _analTF !== 'day' && typeof SXE !== 'undefined' && SXE._axisTfHas && SXE._axisTfHas(_mk, _analTF)); }catch(_e1972){ return false; } }   // [S1972]
 function _dayRulerBadge(){
   try{
     if(!(typeof _analTF !== 'undefined' && _analTF && _analTF !== 'day')) return '';
-    const t = (typeof _poolTfLbl === 'function' ? _poolTfLbl(_analTF) : _analTF), msg = '일봉기준 — 5축 경계(분위)는 일봉으로 쟀어요. 지금 ' + t + ' 값을 그 경계로 읽은 거예요(' + t + ' 경계는 따로 안 쟀어요).';
-    return '<span data-druler="b" title="' + msg + '" onclick="event.stopPropagation();event.preventDefault();if(typeof toast===\'function\')toast(this.title)" style="margin-left:4px;font-size:8px;font-weight:700;color:var(--text3);border:1px solid var(--text3);border-radius:4px;padding:0 3px;white-space:nowrap;cursor:pointer">일봉기준</span>';
+    const t = (typeof _poolTfLbl === 'function' ? _poolTfLbl(_analTF) : _analTF), _own = _axRulerTf(), _mk = (typeof currentMarket !== 'undefined' && currentMarket) ? currentMarket : 'kr', _in = _own ? SXE._AXIS_TF_INFO[_analTF][_mk] : null;   // [S1972]
+    const msg = _own ? (t + '기준 — 5축 경계(분위)는 ' + t + '으로 쟀어요(' + ({ kr: 'KR', us: 'US', coin: '코인' }[_mk] || _mk) + ' ' + _in.n + '종 · ' + _in.from + ' ~ ' + _in.to + '). 지금 ' + t + ' 값을 그 경계로 읽은 거예요.') : ('일봉기준 — 5축 경계(분위)는 일봉으로 쟀어요. 지금 ' + t + ' 값을 그 경계로 읽은 거예요(' + t + ' 경계는 따로 안 쟀어요).');   // [S1972]
+    return '<span data-druler="b" title="' + msg + '" onclick="event.stopPropagation();event.preventDefault();if(typeof toast===\'function\')toast(this.title)" style="margin-left:4px;font-size:8px;font-weight:700;color:var(--text3);border:1px solid var(--text3);border-radius:4px;padding:0 3px;white-space:nowrap;cursor:pointer">' + (_own ? t + '기준' : '일봉기준') + '</span>';   // [S1972]
   }catch(_e1891){ return ''; }
 }
 function _axFold(A){ const ax = A && A.axes && A.axes[_axTab], op = _sxFoldOp('ax'), nm = ax ? ax.label : '', v = (ax && ax.v != null) ? ax.v : null;
@@ -26048,8 +26051,8 @@ function _axPanel(A){
     +   (_gapOn1376 ? `<br>재료끼리 갈렸습니다(${Math.min(..._qs1376)}↔${Math.max(..._qs1376)}) — 평균 하나로 읽지 마세요. 어느 쪽이 맞는지는 이 화면이 판정하지 않습니다.`
                     + (_axTab === 'flow' ? ` 수급은 재료 셋 중 둘이 방향(오름·내림)이라 자주 갈립니다.` : '') : '')
     //  [S1390] `basisLine`과 **같은 어휘** — 경계만 고정이고 값은 지금 봉이다(두 자리가 갈리면 안 된다).
-    +   `<br>기준: 같은 시장 일봉 5분위 · 경계 빈티지 ${A.vintage || '—'} · 값은 지금 봉`   // [S1891] '일봉' 을 밝힘 (분석탭 기준표 v8 기준 8 · 사용자 2026-11-06 10:24 · 10:33)
-    +   ((typeof _analTF !== 'undefined' && _analTF && _analTF !== 'day') ? `<span data-druler="panel">(${(typeof _poolTfLbl === 'function' ? _poolTfLbl(_analTF) : _analTF)}) — ${(typeof _poolTfLbl === 'function' ? _poolTfLbl(_analTF) : _analTF)} 경계는 따로 안 쟀어요</span>` : '') + `</div>`
+    +   `<br>기준: 같은 시장 ${_axRulerTf() ? _poolTfLbl(_analTF) : '일봉'} 5분위 · 경계 빈티지 ${A.vintage || '—'} · 값은 지금 봉`   // [S1891] '일봉' 을 밝힘 (분석탭 기준표 v8 기준 8 · 사용자 2026-11-06 10:24 · 10:33) · [S1972] 그 TF 경계가 있으면 그 TF
+    +   ((typeof _analTF !== 'undefined' && _analTF && _analTF !== 'day') ? `<span data-druler="panel">(${(typeof _poolTfLbl === 'function' ? _poolTfLbl(_analTF) : _analTF)})${_axRulerTf() ? '' : ' — ' + (typeof _poolTfLbl === 'function' ? _poolTfLbl(_analTF) : _analTF) + ' 경계는 따로 안 쟀어요'}</span>` : '') + `</div>`   // [S1972]
     + `</div>`;
 }
 
