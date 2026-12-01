@@ -291,7 +291,7 @@ function _sxLitSignalsHtml(stock, tfIsDay){
 
     // ① 칸 v2 — real 히트만 진입 계열이다(down·fake는 매수 근거 아님 · S1102 §8-3)
     try{
-      var cs = (typeof window!=='undefined') ? window._sxLastCellSig : null;
+      var cs = _sxCellSigNow();   // [S1970] 일봉 · 같은 종목만
       if(cs && Array.isArray(cs.sig)){
         var hits = cs.sig.filter(function(x){ return x && x.hit; });
         var real = hits.filter(function(x){ return x.kind==='real'; });
@@ -579,6 +579,9 @@ var openAnalysis = function(idx){
   const stock = searchResults[idx];
   if(!stock) return;
   currentAnalStock = stock;
+  // [S1970] 다른 종목이면 TF 캐시를 비운다 — 종전엔 분석 창을 닫을 때만(closeAnalysis) 비워서 '다음 ›'으로 넘기면 4시간 안 된 주 · 월 캐시를 다시 안 받아
+  //   주봉 · 월봉 배지 · TF 칩 봉 수 · 일봉 칩 점이 첫 종목 값으로 남았다(전광판 점검 2026-12-01 · 삼성 → 에코프로비엠에 삼성 '↗️ 월봉 강세')
+  try{ const _ck1970 = String((typeof currentMarket !== 'undefined') ? currentMarket : '') + ':' + String(stock.code || stock.name || ''); if(window._analTFCacheKey !== _ck1970){ Object.keys(_analTFCache).forEach(k => delete _analTFCache[k]); window._analTFCacheKey = _ck1970; } }catch(_e1970c){}
   // S115 hotfix3: 종목 전환 시 펼침 카드 플래그 초기화 (이전 종목 상태 잔존 방지)
   // [S343] 분석신호 검토를 디폴트 펼침으로 변경 (이전: 둘 다 false → 엔진판단 검증이 S119/S218 자동 실행에서 펼쳐짐)
   //   배경: 사용자가 분석탭 진입 시 "분석신호 검토" 카드를 먼저 보고 싶다고 요청.
@@ -940,6 +943,23 @@ async function runAnalysis(stock){
               }
             }
           }
+        }
+        // [S1970] KR 60분 · 주 · 월에서도 현재가 보강 — 일봉 마지막 두 봉을 따로 받아 위와 같은 규칙(0.1% 넘게 다르면 덮어씀 · 등락률 = 전날 종가 기준)
+        //   〔왜〕 위 보강이 일봉에서만 돌아 '다음 ›'으로 60분 · 주 · 월을 켠 채 넘기면 머리 가격 · 저항 · 지지 칸 · 🧮 손절가가 검색 목록 값 그대로였다(전광판 점검 2026-12-01)
+        //   거래량 · 거래대금 보강도 같은 일봉 봉으로(S220 규칙 그대로 — 그 TF 마지막 봉 거래량은 하루치가 아니라 안 씀)
+        if(currentMarket === 'kr' && _analTF !== 'day'){
+          try{
+            let _dR1970 = await fetchCandles(stock.code, 5, 'day');
+            if(Array.isArray(_dR1970) && typeof _sxIsValidCandle === 'function') _dR1970 = _dR1970.filter(_sxIsValidCandle);
+            const _dL1970 = (Array.isArray(_dR1970) && _dR1970.length) ? _dR1970[_dR1970.length - 1] : null;
+            if(_dL1970 && _dL1970.close > 0 && (!(stock.price > 0) || Math.abs(stock.price - _dL1970.close) / _dL1970.close > 0.001)){
+              stock.price = _dL1970.close;
+              const _dP1970 = (_dR1970.length >= 2) ? _dR1970[_dR1970.length - 2] : null;
+              if(_dP1970 && _dP1970.close > 0) stock.changeRate = ((_dL1970.close - _dP1970.close) / _dP1970.close) * 100;
+            }
+            if(_dL1970 && _dL1970.close > 0 && _dL1970.volume > 0){ const _sv1970 = stock.volume || 0;
+              if(_sv1970 === 0 || (_sv1970 > 0 && _dL1970.volume / _sv1970 > 10)){ stock.volume = _dL1970.volume; stock.tradeAmount = (_dL1970.close * _dL1970.volume) / 1000000; } }
+          }catch(_e1970p){}
         }
         // S49: 직접검색 시 price 보강
         if(stock.price===0 && indicators._advanced){
@@ -11535,6 +11555,20 @@ function _sbRowHtml(r, accent){
   }
   return h + '</div>';
 }
+// [S1970] 통계판 말을 TF 따라 — 일봉이면 종전 글 그대로 · 60분 · 4시간 · 주 · 월이면 '날 · 하루 · 오늘 · N일선'을 '봉'으로(값 · 계산 그대로)
+//   〔왜〕 통계판은 지금 TF 봉으로 세는데 말은 날로 적혀 60분에서 '오늘 등락률 ▲0.75%'(실제 오늘은 ▲2.61%) · '오른 날 282일'처럼 읽혔다(전광판 점검 2026-12-01 · 시안 ③)
+var _sbTfNow = 'day';
+const _SB_TF_RX = [
+  [/오늘은 평소와/g, '지금 봉은 평소와'], [/오늘 값이/g, '지금 봉 값이'], [/오늘 등락률/g, '이 봉 등락률'], [/오늘보다/g, '지금 봉보다'], [/오늘 캔들은 어떻게 생겼나/g, '지금 봉은 어떻게 생겼나'],
+  [/(오른|내린) 날은/g, '$1 봉은'], [/(오른|내린) 날/g, '$1 봉'], [/(\d+)일 중/g, '$1봉 중'], [/<b>(\d+)일<\/b>/g, '<b>$1봉</b>'], [/(\d+)일( ·|이었)/g, '$1봉$2'],
+  [/하루 움직인 폭/g, '봉 하나 움직인 폭'], [/(\d+)일 평균선/g, '$1봉 평균선'], [/(\d+(?:·\d+)*)일선/g, '$1선'], [/다가온 날/g, '다가온 봉'], [/벌어진 날/g, '벌어진 봉'],
+  [/(뛴|밀린) 날 → 그날 안에 전날 종가/g, '$1 봉 → 그 봉 안에 앞 봉 종가'], [/(\d+)일 연속/g, '$1봉 연속'], [/며칠 뒤엔/g, '몇 봉 뒤엔'], [/어느 날 종가에서 시작해 며칠 동안/g, '어느 봉 종가에서 시작해 몇 봉 동안']
+];
+function _sbTfTxt(s, tf){ const t = tf || _sbTfNow; if(typeof s !== 'string' || !s || !t || t === 'day') return s; let o = s; _SB_TF_RX.forEach(function(p){ o = o.replace(p[0], p[1]); }); return o; }
+function _sbTfRow(r, tf){ const t = tf || _sbTfNow; if(!r || !t || t === 'day') return r; const o = Object.assign({}, r);
+  ['label', 'note', 'baseTxt', 'posTxt', 'val', 'nowTxt'].forEach(function(k){ if(typeof o[k] === 'string') o[k] = _sbTfTxt(o[k], t); });
+  if(Array.isArray(o.items)) o.items = o.items.map(function(it){ return (it && typeof it.t === 'string') ? Object.assign({}, it, { t: _sbTfTxt(it.t, t) }) : it; });
+  return o; }
 function _sbBlockHtml(b, rows){
   if(!rows || !rows.length) return '';
   var T3='var(--text3)', bid='sbBlk_'+b.id;
@@ -11551,11 +11585,11 @@ function _sbBlockHtml(b, rows){
     + '<div onclick="window._sxVib&&_sxVib(6);_sbToggle(this,\''+bid+'\')" style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:9px 10px;background:'+_sbA(A,.05)+'">'
     +   '<span class="sb-arrow" style="color:'+A+';font-size:12px;font-weight:700">'+(open?'▾':'▸')+'</span>'
     +   '<span style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;background:'+_sbA(A,.14)+';font-size:11px;flex-shrink:0">'+b.icon+'</span>'
-    +   '<span style="font-size:11.5px;font-weight:700;color:var(--text)">'+b.title+'</span>'
+    +   '<span style="font-size:11.5px;font-weight:700;color:var(--text)">'+_sbTfTxt(b.title)/* [S1970] */+'</span>'
     +   '<span style="margin-left:auto;font-size:8.5px;font-weight:800;padding:2px 6px;border-radius:4px;color:'+bg.c+';background:'+_sbA(bg.c,.10)+';border:1px solid '+_sbA(bg.c,.35)+';white-space:nowrap">'+bg.t+'</span>'
     + '</div>'
     + '<div id="'+bid+'" style="display:'+(open?'block':'none')+';padding:0 10px 8px" data-loaded="1">'
-    +   (b.sub?('<div style="font-size:9.5px;color:'+T3+';line-height:1.5;padding:5px 0 2px">'+b.sub+'</div>'):'')
+    +   (b.sub?('<div style="font-size:9.5px;color:'+T3+';line-height:1.5;padding:5px 0 2px">'+_sbTfTxt(b.sub)/* [S1970] */+'</div>'):'')
     +   rows.map(function(r){ return _sbRowHtml(r, A); }).join('')
     + '</div></div>';
 }
@@ -12156,12 +12190,12 @@ function _buildStatBoardCard(stock, indicators){
       op.push(+(r.open||r.o||0)); hi.push(+(r.high||r.h||0)); lo.push(+(r.low||r.l||0));
       cl.push(+(r.close||r.c||0)); vo.push(+(r.volume||r.v||0)); }
     var M={}; [5,20,60,120,200].forEach(function(p){ M[p]=_sbSma(cl,p); });
-    var C={rows:rows,n:n,L:L,op:op,hi:hi,lo:lo,cl:cl,vo:vo,M:M,mkt:mkt,tf:tf};
+    var C={rows:rows,n:n,L:L,op:op,hi:hi,lo:lo,cl:cl,vo:vo,M:M,mkt:mkt,tf:tf}; _sbTfNow=tf||'day';   // [S1970]
 
     // 블록 계산
     var built=[], extremes=[];
     _SB_BLOCKS.forEach(function(b){
-      var rr=null; try{ rr=b.calc(C); }catch(_eB){ rr=null; }
+      var rr=null; try{ rr=b.calc(C); if(rr && rr.length && C.tf && C.tf!=='day') rr=rr.map(function(x){ return _sbTfRow(x, C.tf); }); }catch(_eB){ rr=null; }   // [S1970] 말 = TF
       if(rr && rr.length){
         built.push({b:b,rows:rr});
         if(b.id==='diff') rr.forEach(function(x){ if(x.kind==='bar'&&x.pctl!=null&&(x.pctl>=90||x.pctl<=10)) extremes.push(x); });
@@ -12176,7 +12210,7 @@ function _buildStatBoardCard(stock, indicators){
       + '<span style="font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:5px;color:var(--text2);background:var(--surface2);border:1px solid var(--border);white-space:nowrap">'+n+'봉</span>';
 
     var body = '<div style="font-size:10.5px;color:'+T2+';line-height:1.6;margin-bottom:6px">'
-      + '최근 <b>'+n+'봉</b>'+_yrs+'을 세어본 값입니다'+(_dt?(' · 기준 '+_dt):'')+'.<br>'
+      + '최근 <b>'+n+'봉</b>'+_yrs+((tf&&tf!=='day')?('('+_poolTfLbl(tf)+')'):'')+'을 세어본 값입니다'   /* [S1970] 일봉이 아니면 TF 이름 */+(_dt?(' · 기준 '+_dt):'')+'.<br>'
       + '<span style="color:'+T3+'">매수·매도 판단은 하지 않습니다. 이 종목이 어떻게 움직여 왔는지만 보여줍니다.</span>'
       + '</div>';
 
@@ -14674,24 +14708,25 @@ function _sxMatCodeOf(stock){ return (stock && (stock.code||stock.name)) || ''; 
 // [S1096b] 캔들 확보 — fetchRows600(배지·레시피 카드와 동일 캐시 공유 · 추가 네트워크 거의 없음) 우선,
 //   실패 시 분석탭이 이미 가진 _advanced.rows 폴백. 분석탭은 200→400→600 점진확장이라 진입 직후엔 400봉인 경우가 잦다
 //   (실측: 400봉 → 실제창 140봉·표본 70). 600을 직접 받아 창을 일정하게 만든다.
-async function _sxMatDeepStart(code, rows, mk){
+async function _sxMatDeepStart(code, rows, mk, tf){   // [S1970] tf = 그 TF(기억 열쇠 · 셈 · 일봉만 fetch600)
   var L=window.SXFeatureLib; if(!L || typeof SXE==='undefined' || !SXE.calcAllScreener) return;
   var tok=(window._sxMatDeepTok=(window._sxMatDeepTok||0)+1);
-  window._sxMatDeep={ code:code, done:false, ok:true, tok:tok, n:0, prog:0, fetching:true, src:'', bars:0 };
+  tf=tf||'day';   // [S1970]
+  window._sxMatDeep={ code:code, tf:tf, done:false, ok:true, tok:tok, n:0, prog:0, fetching:true, src:'', bars:0 };
   _sxMatDeepPaintProg();
   var use=rows, src='분석탭';
   try{
-    if(window.SXCandleBT && SXCandleBT.fetchRows600){
+    if(tf==='day' && window.SXCandleBT && SXCandleBT.fetchRows600){   // [S1970] 일봉일 때만(종전엔 60분에서도 일봉 600을 받아 섞일 수 있었다)
       var r6=await SXCandleBT.fetchRows600(mk||'kr','day',code);
       if(Array.isArray(r6) && r6.length > (rows?rows.length:0)){ use=r6; src='fetch600'; }
     }
   }catch(_e){}
   if(window._sxMatDeepTok!==tok) return;                       // 종목 전환 가드
   rows=use;
-  if(!Array.isArray(rows) || rows.length < _SX_MAT_DEEP_MIN+10) { window._sxMatDeep={code:code, done:true, ok:false, why:'이력 부족('+(rows?rows.length:0)+'봉 · '+(_SX_MAT_DEEP_MIN+10)+'봉 필요)'}; _sxMatDeepPaint(); return; }
+  if(!Array.isArray(rows) || rows.length < _SX_MAT_DEEP_MIN+10) { window._sxMatDeep={code:code, tf:tf /* [S1970] */, done:true, ok:false, why:'이력 부족('+(rows?rows.length:0)+'봉 · '+(_SX_MAT_DEEP_MIN+10)+'봉 필요)'}; _sxMatDeepPaint(); return; }
   var ids=L.binIds.slice();
   var lo=Math.max(_SX_MAT_DEEP_MIN, rows.length-_SX_MAT_DEEP_WIN);
-  var st={ code:code, done:false, ok:true, tok:tok, n:0, ids:ids, src:src, bars:rows.length,
+  var st={ code:code, tf:tf /* [S1970] */, done:false, ok:true, tok:tok, n:0, ids:ids, src:src, bars:rows.length,
            win:(rows.length-lo),                                  // [S1096b] 설계값 아닌 **실제 사용한 창**
            cnt:new Array(ids.length).fill(0), vec:[], end:rows.length, prog:0 };
   window._sxMatDeep=st;
@@ -14702,7 +14737,7 @@ async function _sxMatDeepStart(code, rows, mk){
     while(st.end>lo && c<_SX_MAT_DEEP_CHUNK){
       var win=rows.slice(Math.max(0, st.end-_SX_MAT_DEEP_MIN), st.end);
       var bits=null;
-      try{ var ind=SXE.calcAllScreener(win,'day'); var v=L.evalAll(ind, win, win.length-1);
+      try{ var ind=SXE.calcAllScreener(win,tf); var v=L.evalAll(ind, win, win.length-1);   // [S1970] 그 TF(재료 전광판 '지금 켜짐'과 같은 셈)
            bits=ids.map(function(id){ return v[id]===1?1:0; }); }catch(_e){ bits=null; }
       if(bits){ st.vec.push(bits); for(var k=0;k<ids.length;k++) if(bits[k]) st.cnt[k]++; st.n++; }
       st.end-=_SX_MAT_DEEP_STEP; c++;
@@ -14967,14 +15002,14 @@ function _buildMaterialBoardCard(stock, indicators){
   // 4) 심화 측정 (시즌3 L1/L2 재활용) — 이 종목 이력 기준 희소도·독립성
   var _code=_sxMatCodeOf(stock);
   var litIds=[]; binIds.forEach(function(id){ if(vals[id]===1) litIds.push(id); });
-  var D=window._sxMatDeep, DS=null;
-  if(D && D.code===_code && D.done && D.ok) DS=_sxMatDeepStat(litIds);
+  var D=window._sxMatDeep, DS=null, _tfD=(typeof _analTF!=='undefined'&&_analTF)?_analTF:'day';   // [S1970] 기억 열쇠에 TF — 종전엔 종목만 봐서 60분을 다녀오면 일봉 화면에 60분 값이 떴다(35% → 39%)
+  if(D && D.code===_code && (D.tf||'day')===_tfD && D.done && D.ok) DS=_sxMatDeepStat(litIds);
   h+='<div id="sxMatDeepBox" style="padding:7px 9px;margin:5px 0;background:var(--surface2);border-radius:8px">';
   // [S1096b] 캐시키 = 종목 + 확보봉수. 분석탭이 400→600으로 확장되면 자동 재측정(옛 창에 고정되지 않게).
-  var _needRun = (!D || D.code!==_code || (D.done && D.ok && D.src!=='fetch600' && D.bars < rows.length));
+  var _needRun = (!D || D.code!==_code || (D.tf||'day')!==_tfD || (D.done && D.ok && D.src!=='fetch600' && D.bars < rows.length));   // [S1970] TF 가 바뀌면 다시 잼
   if(_needRun){
     h+='<div style="font-size:9px;color:'+T3+'">🔬 이 종목 이력 측정 준비 중…</div>';
-    setTimeout(function(){ try{ _sxMatDeepStart(_code, rows, (stock&&(stock._mkt||stock.market))||'kr'); }catch(_e){} }, 30);
+    setTimeout(function(){ try{ _sxMatDeepStart(_code, rows, (stock&&(stock._mkt||stock.market))||'kr', _tfD /* [S1970] */); }catch(_e){} }, 30);
   } else if(!D.done){
     h+='<div style="font-size:9px;color:'+T3+'">🔬 '+(D.fetching?'캔들 확보 중…':('이 종목 이력 측정 중… '+(D.prog||0)+'%'))+'</div>';
   } else if(!D.ok){
@@ -14983,7 +15018,7 @@ function _buildMaterialBoardCard(stock, indicators){
     var _thin=(DS.n<100);
     h+='<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;flex-wrap:wrap;gap:3px">'
       + '<span style="font-size:9.5px;font-weight:700;color:'+T2+'">🔬 이 종목 기준</span>'
-      + '<span style="font-size:8px;color:'+T3+'">최근 '+(D.win||0)+'봉 · 표본 '+DS.n+' · 캔들 '+(D.bars||0)+'봉('+(D.src||'')+')</span></div>';
+      + '<span style="font-size:8px;color:'+T3+'">최근 '+(D.win||0)+'봉 · 표본 '+DS.n+' · 캔들 '+(D.bars||0)+'봉'+((D.tf&&D.tf!=='day')?(' · '+(typeof _poolTfLbl==='function'?_poolTfLbl(D.tf):D.tf)):'')+'('+(D.src||'')+')</span></div>';   // [S1970] 일봉이 아니면 TF 이름
     if(_thin) h+='<div style="font-size:8px;color:#d97706;margin-bottom:4px">⚠ 표본 '+DS.n+' — 해상도 '+(100/DS.n).toFixed(1)+'%p(1회 발동 단위). 참고용으로만 보세요.</div>';
     if(!DS.lit) h+='<div style="font-size:9px;color:'+T3+'">켜진 재료가 없어 산출 없음</div>';
     else {
@@ -17666,7 +17701,7 @@ function _sxCrossCards(ind, qs, stock){
       //    5>20>60은 60일선이 위라 혼조지만 5>10>20은 정배열이라 강세 — **둘 다 맞고 축이 다를 뿐이다.**
       //    ⇒ 다른 카드가 쓰는 축을 따르고(대조 블록의 목적은 '그 카드가 하는 말을 옮기는 것'),
       //      **어느 축인지 라벨에 밝힌다**(같은 '단기'가 두 축을 가리키는 걸 화면이 감추지 않게).
-      var _cs = (typeof window!=='undefined') ? window._sxLastCellSig : null;
+      var _cs = _sxCellSigNow();   // [S1970] 일봉 · 같은 종목만(아니면 아래 폴백 = 이 TF 5·20·60)
       var _csS = (_cs && _cs.cell) ? String(_cs.cell).split('|')[0] : null;
       var _useNew = (_csS==='bull' || _csS==='bear' || _csS==='mixed');
       var _st = _useNew ? (_csS==='bull'?'up':_csS==='bear'?'down':'flat')
@@ -25738,7 +25773,7 @@ window._axSelect = function(k){
 const _AX_LABEL = {
   'pos.disp20':['ma20 이격도','%'], 'pos.disp60':['ma60 이격도','%'],
   'pos.struct20':['20봉 구조위치','%'], 'pos.struct60':['60봉 구조위치','%'],
-  'pos.vwapGap':['VWAP 대비','%'], 'pos.pivotPos':['피벗 위치','%'],
+  'pos.vwapGap':['VWAP 20봉 대비','%'] /* [S1970] 분석 창 줄 'VWAP 20봉'(S1958)과 같은 이름 */, 'pos.pivotPos':['피벗 위치','%'],
   'vol.atrPct':['ATR%','%'], 'vol.bbWidth':['BB 폭','%'],
   'trend.maAlign':['MA 배열',''], 'trend.pct20':['20봉 변화율','%'], 'trend.adx':['ADX',''],
   'trend.swing':['스윙구조',''], 'trend.conv':['수렴도','×'], 'trend.ichimoku':['일목 위치',''],
@@ -26219,7 +26254,9 @@ function _sxbHTML(){
   // 헤드 [S597] 좌우 2열 — 좌: 점수·판정(도넛/톤/상태/5분류·전이) · 우: 경고·이벤트 배지(휩소/안전필터/되돌림/혼조/MTF/거시)
   // [S727] 구조 위험 배지 — 장기 역배열 regime 표시(점수판 우측 경고열). 단기약세=🔴데드캣(C 매수 차단)/단기정배열=🟠조건부 반등(허용).
   let _structRiskBadge = '';
-  { const _sr = B._structRisk || {};
+  // [S1970] 데드캣 · 역배열·단기반등 · 변동성 배지는 일봉에서만 — 둘 다 일봉 잣대(레시피 풀 · ATR% 1 ~ 7% 고정 눈금)라 60분에선 거의 늘 '변동성 낮음 · 안정적', 주 · 월에선 '높음 · 급락 주의'였다(전광판 점검 2026-12-01 · 레짐 · 🧩 배지가 이미 일봉 전용인 것과 같게)
+  const _isDayB1970 = (typeof _analTF === 'undefined' || !_analTF || _analTF === 'day');
+  { const _sr = (_isDayB1970 && B._structRisk) || {};
     if(_sr.lt === 'bear'){
       if(!_sr.maBull){ const _RC=_SXB_BADGE_COL.structRisk.deadcat; _structRiskBadge = `<span class="sxb-badge" style="color:${_RC};background:${_RC}1A;border:1px solid ${_RC};cursor:pointer" onclick="event.stopPropagation();_sxbStructRiskWhy&&_sxbStructRiskWhy()">🔴 데드캣 위험</span>`; }
       else { const _RC=_SXB_BADGE_COL.structRisk.rebound; _structRiskBadge = `<span class="sxb-badge" style="color:${_RC};background:${_RC}1A;border:1px solid ${_RC};cursor:pointer" onclick="event.stopPropagation();_sxbStructRiskWhy&&_sxbStructRiskWhy()">🟠 역배열·단기반등</span>`; }
@@ -26261,6 +26298,7 @@ function _sxbHTML(){
   const _warnBadges = `${_structRiskBadge}${_legacyBadge}${_cellSigBadge}${whipBadge}${_dumpBadge}${_safetyBadge}${_mixBadge}${_mtfBadge}`; // [S727] 구조위험 선두 · 경고·이벤트 (우) — [S1448] 거시 발표 슬롯 2종 철거(사용자 결정)
   // [S1045] 변동성 안전 렌즈 승격 — ATR 기반 · 무조건부/매수신호 조건부 crashLift 모두에서 검증된 유일 안전 재료. 종합점수(미검증 집계)와 분리된 서술 헤드.
   const _volaSafe = (function(){
+    if(!_isDayB1970) return '';   // [S1970] 일봉에서만
     const _g=(groups.find(g=>g.id==='trend')||{items:[]}); const _it=_g.items.find(x=>x.k==='변동성');
     if(!_it||_it.v==null) return '';
     const _v=_it.v; let _c,_t;
@@ -26289,6 +26327,8 @@ function _sxbHTML(){
     return null;
   })();
 
+  // [S1970] 주봉 · 월봉은 5축 줄을 뺀다(시안 ① B) — 경계를 일봉으로만 쟀고 주 · 월은 잴 자료가 짧다(흔들림이 늘 90) · 60분 · 4시간은 [일봉기준] 그대로(60분 경계는 S1971 에서 잼)
+  const _axHide1970 = (typeof _analTF !== 'undefined') && (_analTF === 'week' || _analTF === 'month');
   let h = `<div class="sxb-head">`
     + `<div class="sxb-head-info">`
     +       `<div class="sxb-head-tone" style="color:${_headTone.c}">${_headTone.t}</div>`
@@ -26303,6 +26343,7 @@ function _sxbHTML(){
         //  ★색 기준은 패널과 같은 `_axColor`를 쓴다(≥70 녹·≤30 적) — 도넋 색과 헤드 숫자가 어긋나면 또 같은 사고다.
         + (function(){
             try{
+              if(_axHide1970) return `<div class="sxb-head-sub"><span style="color:var(--text3);font-weight:600">5축은 일봉 · 60분에서 봐요 — ${_poolTfLbl(_analTF)} 경계는 안 쟀어요</span></div>`;   // [S1970]
               if(_axS && _axS.axes){
                 //  ⚠★[S1455] **축이 아니라 재료를 센다**(사용자 실기기 지적: *'아래 5축 재료들 색으로 카운터하면'*).
                 //    S1378이 옛 11개 도넛 대신 **축 5개**를 세게 고쳤는데, 축은 **재료 분위의 평균**이라
@@ -26338,7 +26379,7 @@ function _sxbHTML(){
     +       `<div class="sxb-badge-band">${_dirBadges}${_volaSafe}${_warnBadges}</div>`
     + `</div></div>`;   // [S1375] `▶` 화살표 제거 — 접기/펼치기가 없어져 가리킬 대상이 사라졌다(규칙17)
   let mini = '';
-  if(_axS && _axS.axes){
+  if(_axS && _axS.axes && !_axHide1970){   // [S1970] 주 · 월은 5축 줄 없음
     mini = `<div class="ax-tabs">`;
     for(const k of ['pos','vol','trend','flow','rel']){
       const a = _axS.axes[k];
@@ -27926,7 +27967,7 @@ function renderAnalysisResult(stock, scores, indicators, qs, analTime, sectorItp
     //   같은 블록 안에 있었다 — 실기기에서 🔎 지금 켜진 신호가 *'근거 값을 아직 못 읽었습니다'*로 떴다.
     //   ⚠배터리 B2가 `_sxRecipeSigFor(` 개수만 세어(선언·클로저 포함 3건) 통과시켰다 — 규칙10①(개수를 세되
     //     그 값이 어디로 흘러가는지 따라간다) 위반. 검사도 '어느 함수 안에 있는가'로 고쳤다.
-    if(_analTF==='day'){ try{ var _rows868=(indicators&&indicators._advanced&&indicators._advanced.rows)||null; if(qs&&qs.ind&&_rows868&&_rows868.length){ var _rsig8=_sxRecipeSigFor(((typeof currentMarket!=='undefined')?currentMarket:'kr'), qs.ind, _rows868, _rows868.length-1); if(_rsig8){ _scores4.recipeSig=_rsig8; if((typeof globalThis!=='undefined')&&globalThis.SX_CV2_AXES){ try{ _scores4.cv2=_cv2ComputeAll(((typeof currentMarket!=='undefined')?currentMarket:'kr'), qs.ind, _rows868, _rows868.length-1, _rsig8, indicators._advanced); }catch(_eCv8){} try{ _scores4.trendPos=_cv2TrendPosition(qs.ind, _rows868, _rows868.length-1); }catch(_eTp8){} } } try{ _scores4.cellSig=(typeof _sxCellSignalCore==='function')?_sxCellSignalCore(((typeof currentMarket!=='undefined')?currentMarket:'kr'), qs.ind, _rows868, _rows868.length-1):null; window._sxLastCellSig=_scores4.cellSig||null; }catch(_eCS8){} } }catch(_eR8){} }
+    if(_analTF==='day'){ try{ var _rows868=(indicators&&indicators._advanced&&indicators._advanced.rows)||null; if(qs&&qs.ind&&_rows868&&_rows868.length){ var _rsig8=_sxRecipeSigFor(((typeof currentMarket!=='undefined')?currentMarket:'kr'), qs.ind, _rows868, _rows868.length-1); if(_rsig8){ _scores4.recipeSig=_rsig8; if((typeof globalThis!=='undefined')&&globalThis.SX_CV2_AXES){ try{ _scores4.cv2=_cv2ComputeAll(((typeof currentMarket!=='undefined')?currentMarket:'kr'), qs.ind, _rows868, _rows868.length-1, _rsig8, indicators._advanced); }catch(_eCv8){} try{ _scores4.trendPos=_cv2TrendPosition(qs.ind, _rows868, _rows868.length-1); }catch(_eTp8){} } } try{ _scores4.cellSig=(typeof _sxCellSignalCore==='function')?_sxCellSignalCore(((typeof currentMarket!=='undefined')?currentMarket:'kr'), qs.ind, _rows868, _rows868.length-1):null; window._sxLastCellSig=_scores4.cellSig||null; window._sxLastCellSigCode=(stock&&stock.code)||null; /* [S1970] 칸 배지 주인 */ }catch(_eCS8){} } }catch(_eR8){} }
     stock._svScores4 = _scores4;   // [S57] 종합해석 가이드용 — 4축 원점수 보존
 
 
@@ -28305,7 +28346,7 @@ function renderAnalysisResult(stock, scores, indicators, qs, analTime, sectorItp
     const _tr982 = (indicators && indicators._advanced && Array.isArray(indicators._advanced.rows)) ? indicators._advanced.rows : null;
     if(_ti982 && _tr982 && _tr982.length && typeof _trendLabel==='function' && typeof _ma60Slope==='function'){
       const _tcl982 = _tr982.map(x => Array.isArray(x)?x[4]:(x && x.close!=null?x.close:(x?x.c:0)));
-      { var _cs14=(typeof window!=='undefined')?window._sxLastCellSig:null; var _sOv14=(_cs14&&_cs14.cell)?_cs14.cell.split('|')[0]:null;   // [S1114·D-1] 배지 칸의 단기축 물림(동일 종목 렌더 직전 계산분)
+      { var _cs14=_sxCellSigNow();   /* [S1970] 일봉 · 같은 종목만 — 60분 · 주 · 월은 그 TF 단기축 */ var _sOv14=(_cs14&&_cs14.cell)?_cs14.cell.split('|')[0]:null;   // [S1114·D-1] 배지 칸의 단기축 물림(동일 종목 렌더 직전 계산분)
       _boardExtras.trendLabel = _trendLabel(_ti982.maAlign, _ti982.maAlignLT, _ma60Slope(_tcl982, 10), _sOv14); }
     }
   } catch(_e982){}
@@ -28648,7 +28689,7 @@ function renderAnalysisResult(stock, scores, indicators, qs, analTime, sectorItp
           // [S971] 추세 표시 = SSOT _trendLabel (단기 5/20/60 + 장기 60/120/200 + 60MA 기울기) — 차트 기준. 레시피 레짐과 별개.
           const _tlClose = _rows.map(function(r){ return (r && typeof r.close==='number') ? r.close : 0; });
           const _tlSlope = (typeof _ma60Slope==='function') ? _ma60Slope(_tlClose, 10) : null;
-          const _cs15=(typeof window!=='undefined')?window._sxLastCellSig:null; const _sOv15=(_cs15&&_cs15.cell)?_cs15.cell.split('|')[0]:null;   // [S1114·D-1]
+          const _cs15=_sxCellSigNow();   /* [S1970] */ const _sOv15=(_cs15&&_cs15.cell)?_cs15.cell.split('|')[0]:null;   // [S1114·D-1]
           const _tl = (typeof _trendLabel==='function') ? _trendLabel(_ind.maAlign, _ind.maAlignLT, _tlSlope, _sOv15) : null;
           const _recipeScope = !!_ing;   // 레시피 적용(maAlignLT 정/역) — 횡보/데이터부족이면 ②③ 생략
           const _conf  = (_votes && _recipeScope && typeof _cv2Confidence==='function') ? _cv2Confidence(_lt, _votes.realK, _votes.pure) : null; // ④맥락
@@ -28819,6 +28860,9 @@ function renderAnalysisResult(stock, scores, indicators, qs, analTime, sectorItp
             </div>`;
           }
 
+          // [S1970] ATR 글 = TF 따라(일봉 '하루 평균 출렁임 폭' · 그 밖 '봉 하나 평균 출렁임 폭(ATR · 60분봉)') — 60분에선 60분봉 ATR 인데 '하루'라고 적혀 있었다(전광판 점검 2026-12-01 · 시안 ④)
+          const _isDay1970 = (typeof _analTF === 'undefined' || !_analTF || _analTF === 'day'), _tfL1970 = _isDay1970 ? '' : (typeof _poolTfLbl === 'function' ? _poolTfLbl(_analTF) : String(_analTF)),
+                _atrW1970 = _isDay1970 ? '하루 평균 출렁임 폭(ATR)' : ('봉 하나 평균 출렁임 폭(ATR · ' + _tfL1970 + ')'), _atrG1970 = _isDay1970 ? '하루 평균 가격 출렁임 폭' : ('봉 하나의 평균 가격 출렁임 폭(일봉이면 하루 · 지금 ' + _tfL1970 + ')');
           // ── 행동 참고 callout (Q1 이중ATR · 판정 아님) ──
           //  [S1884] '시즌2 자동매매와 같은 규칙' 말을 뺌 — 지금 시즌2 기본값은 시장마다 다르고(KR · 코인) 계정 설정도 못 읽음 · 카드 규칙(2×ATR · 트레일 · MA5×20 데드)은 그대로(사용자 2026-11-04 '제안대로')
           //    미국 = 줄 숨김(사용자 '1') · 코인 = 손절선 자릿수 _fibFmt(1원 아래 코인이 0 으로 나오던 것) · KR = 종전 그대로(정수 원)
@@ -28827,7 +28871,7 @@ function renderAnalysisResult(stock, scores, indicators, qs, analTime, sectorItp
             const _initStop = _px - 2*_atr, _isTxt = (_mk==='coin') ? _fibFmt(_initStop) : Math.round(_initStop).toLocaleString();
             h += `<div style="font-size:10px;padding:7px 9px;background:var(--buy-bg);border-radius:7px;margin-bottom:2px;line-height:1.55">
               <b style="color:var(--buy)">행동한다면</b> <span style="color:var(--text3);font-size:9px">(참고 · 판정 아님)</span><br>
-              <span style="color:var(--text2)">혹시 산다면 손절선은 <b>${_isTxt}원</b> 근처예요 — 현재가에서 하루 평균 출렁임 폭(ATR)의 2배 아래. 오르면 손절선도 따라 올리고(트레일), 흐름이 꺾이면(MA5×20 데드) 정리하는 방식이에요. '지금 사라'는 뜻은 아니에요.<br>신호가 없는 지금은 <b>사기보다 지켜보는 자리</b>라는 게 교과서 쪽 정석이에요 — 위 라벨대로 참고일 뿐입니다.</span>
+              <span style="color:var(--text2)">혹시 산다면 손절선은 <b>${_isTxt}원</b> 근처예요 — 현재가에서 ${_atrW1970}<!-- [S1970] -->의 2배 아래. 오르면 손절선도 따라 올리고(트레일), 흐름이 꺾이면(MA5×20 데드) 정리하는 방식이에요. '지금 사라'는 뜻은 아니에요.<br>신호가 없는 지금은 <b>사기보다 지켜보는 자리</b>라는 게 교과서 쪽 정석이에요 — 위 라벨대로 참고일 뿐입니다.</span>
             </div>`;
           }
 
@@ -28845,7 +28889,7 @@ function renderAnalysisResult(stock, scores, indicators, qs, analTime, sectorItp
               <b style="color:var(--text2)">RSI·스토캐스틱·CCI·MFI</b> — 너무 많이 오르거나 내렸는지 재는 지표. '과매도'는 너무 팔려 싼 구간이에요.<br>
               <b style="color:var(--text2)">MACD</b> — 상승/하락하는 힘(모멘텀)을 재는 지표. 0선 아래면 힘이 약한 편.<br>
               <b style="color:var(--text2)">SAR</b> — 추세 방향을 점으로 표시하는 지표.<br>
-              <b style="color:var(--text2)">ATR</b> — 하루 평균 가격 출렁임 폭. 손절 간격을 정할 때 써요.
+              <b style="color:var(--text2)">ATR</b> — ${_atrG1970}<!-- [S1970] -->. 손절 간격을 정할 때 써요.
             </div>
           </div>`;
 
@@ -30337,6 +30381,7 @@ async function _fetchMultiTfBackground(stock){
       if(existing && Date.now() - existing.timestamp < 14400000) return;
 
       const candles = await fetchCandles(stock.code, _mtfCount(t.k), t.k);
+      if(typeof currentAnalStock !== 'undefined' && currentAnalStock !== stock) return;   // [S1970] 늦게 온 앞 종목 뒤 받기는 버린다(캐시 · 칸 배지를 새 종목 자리에 쓰지 않게)
       if(!candles || candles.length < 20) return;
 
       const indicators = calcIndicators(candles, t.k);
@@ -30370,7 +30415,7 @@ async function _fetchMultiTfBackground(stock){
       //   렌더 본류만 끊고 여기를 놓치면 TF 칩을 눌렀을 때 캐시로 판정이 되살아난다
       //   (S1587이 겪은 폴백과 같은 계열 — **끊은 줄 알았는데 다른 길로 돌아온다**).
       //   ⚠레시피·칸 주입은 남긴다 — 🔎 지금 켜진 신호가 읽는다.
-        if(t.k==='day'){ try{ var _rowsB8=indicators._advanced.rows; if(qs&&qs.ind&&_rowsB8&&_rowsB8.length){ var _rsB8=_sxRecipeSigFor(currentMarket, qs.ind, _rowsB8, _rowsB8.length-1); if(_rsB8){ _scores4.recipeSig=_rsB8; if((typeof globalThis!=='undefined')&&globalThis.SX_CV2_AXES){ try{ _scores4.cv2=_cv2ComputeAll(currentMarket, qs.ind, _rowsB8, _rowsB8.length-1, _rsB8, indicators._advanced); }catch(_eCvB8){} try{ _scores4.trendPos=_cv2TrendPosition(qs.ind, _rowsB8, _rowsB8.length-1); }catch(_eTpB8){} } } try{ _scores4.cellSig=(typeof _sxCellSignalCore==='function')?_sxCellSignalCore(currentMarket, qs.ind, _rowsB8, _rowsB8.length-1):null; window._sxLastCellSig=_scores4.cellSig||null; }catch(_eCSB8){} } }catch(_eB8){} }   // [S868] 일봉만 · [S903] cv2/trendPos 동반 주입 — TF 전환 복원 시 메인(11742)과 판정 정합(경로별 불일치 해소)
+        if(t.k==='day'){ try{ var _rowsB8=indicators._advanced.rows; if(qs&&qs.ind&&_rowsB8&&_rowsB8.length){ var _rsB8=_sxRecipeSigFor(currentMarket, qs.ind, _rowsB8, _rowsB8.length-1); if(_rsB8){ _scores4.recipeSig=_rsB8; if((typeof globalThis!=='undefined')&&globalThis.SX_CV2_AXES){ try{ _scores4.cv2=_cv2ComputeAll(currentMarket, qs.ind, _rowsB8, _rowsB8.length-1, _rsB8, indicators._advanced); }catch(_eCvB8){} try{ _scores4.trendPos=_cv2TrendPosition(qs.ind, _rowsB8, _rowsB8.length-1); }catch(_eTpB8){} } } try{ _scores4.cellSig=(typeof _sxCellSignalCore==='function')?_sxCellSignalCore(currentMarket, qs.ind, _rowsB8, _rowsB8.length-1):null; window._sxLastCellSig=_scores4.cellSig||null; window._sxLastCellSigCode=(stock&&stock.code)||null; /* [S1970] 칸 배지 주인 */ }catch(_eCSB8){} } }catch(_eB8){} }   // [S868] 일봉만 · [S903] cv2/trendPos 동반 주입 — TF 전환 복원 시 메인(11742)과 판정 정합(경로별 불일치 해소)
 
       // 캐시 저장
       _analTFCache[t.k] = {
@@ -30407,8 +30452,23 @@ async function _fetchMultiTfBackground(stock){
   }catch(_eMtf){}
 }
 
+// [S1970] 🧩 칸 배지(일봉 전용) 값을 다른 줄이 물 때 — 일봉 화면 · 같은 종목일 때만 돌려준다
+//   〔왜〕 window._sxLastCellSig 는 일봉에서만 채워지는데(S1114 · 칸 배지와 머리 정합) 다른 TF · 다른 종목에서도 그대로 읽혀
+//         60분 머리 '단기'가 일봉 값이 됐고('추가하락 [반등형] · 단기 약세' ↔ 60분 자체 '바닥확인 · 단기 중립'), '다음 ›'으로 넘기면 앞 종목 값이 됐다(전광판 점검 2026-12-01)
+//   〔뒤〕 null 이면 각 자리는 종전 폴백(그 TF 자체 MA 배열)으로 간다 · 주인 = window._sxLastCellSigCode(칸 배지를 쓸 때 같이 적음)
+function _sxCellSigNow(){
+  try{
+    if(typeof _analTF !== 'undefined' && _analTF && _analTF !== 'day') return null;
+    const cs = (typeof window !== 'undefined') ? window._sxLastCellSig : null;
+    if(!cs) return null;
+    const cur = (typeof currentAnalStock !== 'undefined' && currentAnalStock) ? currentAnalStock.code : null;
+    if(!cur || window._sxLastCellSigCode !== cur) return null;
+    return cs;
+  }catch(_e1970s){ return null; }
+}
 // runAnalysis 완료 후 현재 TF 결과를 캐시에 저장
 function _saveCurrentTfCache(stock, indicators, qs, scoreMom, btResult, btScore, btState, svJudge, svVerdict){
+  if(typeof currentAnalStock !== 'undefined' && currentAnalStock && currentAnalStock !== stock) return;   // [S1970] 앞 종목 본류가 늦게 끝나도 새 종목 캐시에 안 씀
   _analTFCache[_analTF] = {
     rows: (indicators && indicators._advanced) ? indicators._advanced.rows : null,
     indicators, qs, scoreMom,
