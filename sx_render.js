@@ -23805,14 +23805,14 @@ if(typeof window!=='undefined'){ window._cvToggle=_cvToggle; window._cvRunValida
 
 function _buildR1S1Card(stock, indicators){
   const _mkt = stock.market || stock._market || '';
-  const isUS = (_mkt === 'US');
+  const isUS = (_mkt === 'US') || stock._mkt === 'us';   // [S1975] 💲 미국 스캔 종목은 시장 칸이 'SP500' · 'NASDAQ100' · 'DOW30' · 'ETF_US' → 'US' 만 보면 '원' 으로 나왔다 · 시장 갈래(_mkt)도 봄
   const fmt = v => isUS ? '$' + (+v).toFixed(2) : Math.round(v).toLocaleString() + '원';
   const _pivot = indicators?.pivot || indicators?._advanced?.pivot || null;
   // [S476] price 기준 동적 저항/지지 (돌파 시 역할 전환 반영)
   const _px = stock.price ?? _pivot?.price ?? indicators?.price ?? null;  // [S476→실시간] 장중 현재가 우선(장마감 시 종가로 수렴 고정)
   const _ps = _pivotResSup(_pivot, _px);
-  const _r1 = _ps.res ? Math.round(_ps.res.v) : null;
-  const _s1 = _ps.sup ? Math.round(_ps.sup.v) : null;
+  const _r1 = _ps.res ? (isUS ? +_ps.res.v : Math.round(_ps.res.v)) : null;   // [S1975] 💲 US 는 센트까지(옛: 반올림해 $12.34 가 $12.00 으로 나올 뻔) · 원화는 그대로 반올림
+  const _s1 = _ps.sup ? (isUS ? +_ps.sup.v : Math.round(_ps.sup.v)) : null;
   const _rk = _ps.res ? _ps.res.k : 'R1';
   const _sk = _ps.sup ? _ps.sup.k : 'S1';
   if(!_r1 && !_s1) return '';
@@ -23840,7 +23840,7 @@ function _buildAEntryLine(stock, svVerdict, indicators){
 
   // 코인(COIN) 포함 KRW는 모두 원화 표시, US만 달러
   const _mkt = stock.market || stock._market || '';
-  const isUS = (_mkt === 'US');
+  const isUS = (_mkt === 'US') || stock._mkt === 'us';   // [S1975] 💲 위 _buildR1S1Card 와 같은 고침(이 함수는 화면에 안 닿지만 같은 식으로 맞춤)
   const fmt = v => isUS ? '$' + (+v).toFixed(2) : Math.round(v).toLocaleString() + '원';
 
   // 피봇 저항/지지 — isBuyGroup 여부 무관하게 항상 계산 [S476] price 기준 동적 선택(돌파 역할전환)
@@ -30323,7 +30323,8 @@ function _renderAnalTfChips(){
   }
   // [S1969] 📈 출처 글 — KR 60분일 때만 '야후 · 20분 늦음'(TF 줄 오른쪽 · 작은 회색 · 시안 A · 사용자 2026-11-30 13:24)
   const sEl = document.getElementById('analTfSrc');
-  if(sEl){ const _on = (mkt === 'kr' && _analTF === '60m'); sEl.textContent = _on ? '야후 · 20분 늦음' : ''; sEl.style.display = _on ? '' : 'none'; }
+  //   [S1975] 📈 US 60분 = '야후 · 뉴욕 시각'(봉 시각이 뉴욕 현지 · 지연 시간은 안 적음 — 야후 안내에 NYSE 가 없음 · 시안 A · 사용자 2026-12-03 20:06)
+  if(sEl){ const _t = (_analTF === '60m') ? (mkt === 'kr' ? '야후 · 20분 늦음' : (mkt === 'us' ? '야후 · 뉴욕 시각' : '')) : ''; sEl.textContent = _t; sEl.style.display = _t ? '' : 'none'; }   // [S1975] 시장마다 글
 }
 
 // TF 전환 핸들러
