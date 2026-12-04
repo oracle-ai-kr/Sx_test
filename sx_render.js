@@ -30370,6 +30370,7 @@ async function _fetchMultiTfBackground(stock){
                         //   클라 폴백 ~35행 복원의 부산물이었음(오진 정정). 워커 S1240 파서 내성 배포 후 월 400 정상
                         //   공급 실측(005930: 438봉). 주·월 모두 _btTargetBars(400) 경유로 S1230-P4 정합 회복.
                         //   ⚠ 배포 순서: workers_v9.js 먼저 — 구워커에 월400을 던지면 35봉 증상 재현.
+                        : (k==='60m' && (mkt==='kr' || mkt==='us')) ? ((typeof _btTargetBars==='function')?_btTargetBars(mkt,k):600)   // [S1978] 🔁 KR · US 60분 미리 받기 = 칩 누를 때와 같은 봉 수(600 · 야후 60분봉은 봉 수를 늘려도 한 번 받기 · 한투 키 조건 걷음 — S1969 뒤 KR 60분은 야후) · 사용자 2026-12-04 21:02 '2번 추천대로 할게' · 코인 분봉 · 일봉은 아래 옛 줄 그대로(업비트 200봉씩 · S1230-P4)
                         : ((mkt==='kr' && window._kisEnabled) ? 500 : 200);
 
   // 기본 TF는 runAnalysis에서 처리하므로 제외
