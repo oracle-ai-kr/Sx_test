@@ -27997,9 +27997,11 @@ function renderAnalysisResult(stock, scores, indicators, qs, analTime, sectorItp
   //   `_pgShared`는 바깥 선언이 그대로 null이라 소비처가 안 깨진다.
 
   // S31: 미니 캔들차트
+  // [S1977] 📝 KR 60분일 때만 미니 차트 아래 안내 두 줄(작은 회색 · 시안 B · 사용자 2026-12-04 11:04 'B로 할게') — 야후 KR 60분은 지난 날 마지막 봉에 종가 단일가가 없고(offline/d1h1 · 공식 종가와 중앙 0.31%) 수정주가 기준이 일봉과 다를 수 있음(offline/d1h1/now) · 읽기 도움 · 판정 아님
+  const _kr60Note = (typeof _analTF !== 'undefined' && _analTF === '60m' && (currentMarket || 'kr') === 'kr') ? '<div class="mini-chart-note">지난 날 마지막 봉은 종가 단일가 전 값 · 공식 종가와 보통 0.3% 안팎 차이<br>일봉과 수정주가 기준이 다를 수 있음 · 권리락 · 분할 날 틈이 남기도 함</div>' : '';   // [S1977] 시장 · TF 는 TF 칩 줄(_renderAnalTfChips)과 같은 식
   let chartHTML = '';
   if(indicators?._advanced?.rows){
-    chartHTML = `<div class="mini-chart-wrap" onclick="_sxVib(12);if(typeof SXChart!=='undefined'&&_currentAnalRows)SXChart.openFull(_currentAnalRows,_currentAnalName,_currentAnalTrades)" style="cursor:pointer"><div class="mini-chart-title">최근 ${Math.min(indicators._advanced.rows.length, 60)}봉 <span style="font-size:8px;color:var(--accent);font-weight:400">(탭하면 상세)</span></div><canvas id="miniCandleChart" width="400" height="180"></canvas></div>`;
+    chartHTML = `<div class="mini-chart-wrap" onclick="_sxVib(12);if(typeof SXChart!=='undefined'&&_currentAnalRows)SXChart.openFull(_currentAnalRows,_currentAnalName,_currentAnalTrades)" style="cursor:pointer"><div class="mini-chart-title">최근 ${Math.min(indicators._advanced.rows.length, 60)}봉 <span style="font-size:8px;color:var(--accent);font-weight:400">(탭하면 상세)</span></div><canvas id="miniCandleChart" width="400" height="180"></canvas>${_kr60Note}</div>`;   // [S1977] 📝 안내 두 줄(KR 60분만 · 빈 글이면 그대로)
   }
 
   // S99: 매매이력은 분석탭에서 제거 → BT탭(단일검증)에서만 표시
