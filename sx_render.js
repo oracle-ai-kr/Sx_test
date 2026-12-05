@@ -17426,7 +17426,7 @@ function _6pCalc(fy, px, size){ const y5=fy.slice(0, 5), L=fy[0] || {}, hasRev=(
 function _6pHtml(cx){ const T2='var(--text2)', T3='var(--text3)', D=window._sx6pC && window._sx6pC[cx.key], open=(window._sx6pOpen && window._sx6pOpen.key===cx.key)?window._sx6pOpen.i:null;   // [S1979] 카드 글 — 받는 중 · 못 받음 · 칸 여섯(+ 펼친 칸)
   const L=(D && D.fy && D.fy.length)?_6pCalc(D.fy, cx.px, D.size):null, U=v=>(cx.mk==='us')?('$'+(+v).toFixed(2)):(Math.round(v).toLocaleString()+'원');   // [S1979]
   let h='<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px"><span style="font-size:13px;font-weight:800;color:var(--text)">🏛️ 대가 6원칙</span><span style="font-size:9.5px;color:'+T3+'">읽기 도움 · 판정 아님</span></div>';   // [S1979]
-  h+='<div data-6p-meta="1" style="font-size:10px;color:'+T3+';margin-bottom:10px;line-height:1.45">지금 숫자가 원칙의 기준에 맞는지만 · '+(L?(D.meta+' · 현재가 '+U(cx.px)):(D?'재무 자료를 못 받았어요(ETF · 새로 상장 · 받기 실패)':'사업보고서 받는 중…'))+'</div>';   // [S1979]
+  h+='<div data-6p-meta="1" style="font-size:10px;color:'+T3+';margin-bottom:10px;line-height:1.45">지금 숫자가 원칙의 기준에 맞는지만 · '+(L?(D.meta+' · <span style="white-space:nowrap">현재가 '+U(cx.px)+'</span>'):(D?'재무 자료를 못 받았어요(ETF · 새로 상장 · 받기 실패)':'사업보고서 받는 중…'))+'</div>';   // [S1979] · [S1980] '현재가 …원' 한 덩어리(줄 끝 '원'만 다음 줄로 넘어가던 것 · 사용자 12:48 화면)
   const st=i=>L?L[i].st:'na';   // [S1979]
   h+='<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:3px">'+_6P_INFO.map((p, i)=>{ const c=_6P_PAL[st(i)], sel=(open===i && L);   // [S1979] 전구 여섯 한 줄(시안 A)
     return '<div data-6p-i="'+i+'" data-6p-st="'+st(i)+'"'+(L?' onclick="_6pTap('+i+')"':'')+' style="text-align:center;padding:6px 0 5px;border-radius:10px;'+(L?'cursor:pointer;':'')+(sel?'background:var(--surface2);outline:1.5px solid '+c.s:'')+'">'+_6pBulb(st(i), 30)   // [S1979]
@@ -17461,6 +17461,85 @@ function _build6pCard(stock, indicators){ try{ const mk=String((stock && (stock.
   const cx={ mk, code:String(stock.code), px, key:mk+':'+String(stock.code) }; window._sx6pCx=cx; if(window._sx6pOpen && window._sx6pOpen.key!==cx.key) window._sx6pOpen=null;   // [S1979]
   if(!(window._sx6pC && window._sx6pC[cx.key])) setTimeout(()=>{ _6pLoad(cx); }, 0);   // [S1979] 처음 = 받는 중 칸 → 받은 뒤 다시 그림 · 두 번째부터(TF 바꿈 등) 바로
   return '<div class="anal-header-card" id="sx6pCard" data-key="'+cx.key+'" data-mk="'+mk+'" style="margin-top:10px;text-align:left">'+_6pHtml(cx)+'</div>'; }catch(_e){ return ''; } }   // [S1979]
+// ════ [S1980] ⏳ 분석탭 주식 옵션 카드(US 만 · 야후 옵션 · 가장 가까운 월물 하나 · 시안 B = 네 칸 + 행사가별 미결제 막대 + 옵션 지표 펼침 · 읽기 도움 · 판정 아님 · 성적 주장 없음) ════
+//   사용자 2026-12-05 14:01 '제안대로 야후로 하자' · 14:22 '그렇게해줘'(B · 월물 · 말 기준: 콜 · 풋 차 10%p 안 = 비슷 · IV · 실제 차 2%p 안 = 비슷) — [S1980]
+//   받기 = 워커 /yf/options(종목마다 세션에 한 번 · TF 바꿔도 다시 안 받음) · 계약 = [행사가, bid, ask, 마지막 값, 거래량, 미결제, IV, 마지막 체결] — [S1980]
+const _OPT_CL={ f:'#f9b4b4', t:'#d0605f' }, _OPT_PT={ f:'#b4cdf9', t:'#5a7fd0' };   // [S1980] 콜 = 연한 분홍 · 풋 = 연한 하늘(🏛️ 전구와 같은 파스텔 결)
+function _optLive(c){ return !!c && c[1]>0 && c[2]>0 && (+c[6]||0)>=0.05; }   // [S1980] 낡은 계약 거름 — bid · ask 둘 다 있고 IV 5% 이상(2026-12-05 AAPL 12-18 월물에 1년 넘게 체결 없던 계약 · IV 5% 밑 7개)
+function _optMid(c){ return (c[1]>0 && c[2]>0)?(c[1]+c[2])/2:(+c[3]||0); }   // [S1980] 값 = bid · ask 가운데(없으면 마지막 값)
+function _optHv20(closes){ const c=(closes||[]).filter(x=>x>0), r=[]; for(let i=1;i<c.length;i++) r.push(Math.log(c[i]/c[i-1])); const z=r.slice(-20); if(z.length<20) return null;   // [S1980] 지난 20거래일 실제 흔들림(로그 수익 표준편차 × √252 · %)
+  const m=z.reduce((a, b)=>a+b, 0)/z.length; return Math.sqrt(z.reduce((a, b)=>a+(b-m)*(b-m), 0)/(z.length-1))*Math.sqrt(252)*100; }   // [S1980]
+function _optCalc(d, closes, nowMs){ const S=+d.spot, C=Array.isArray(d.calls)?d.calls:[], P=Array.isArray(d.puts)?d.puts:[]; if(!(S>0) || !(C.length+P.length)) return null;   // [S1980] 카드 숫자
+  const CK=new Map(C.map(c=>[c[0], c])), PK=new Map(P.map(c=>[c[0], c]));   // [S1980]
+  const K=[...CK.keys()].filter(k=>PK.has(k) && _optLive(CK.get(k)) && _optLive(PK.get(k))).sort((a, b)=>Math.abs(a-S)-Math.abs(b-S))[0];   // [S1980] 등가격 = 현물에 가장 가까운(콜 · 풋 둘 다 살아 있는) 행사가
+  const strad=(K!=null)?_optMid(CK.get(K))+_optMid(PK.get(K)):null;   // [S1980] 기대 변동폭 = 등가격 콜 + 풋 값
+  const band=C.concat(P).filter(c=>_optLive(c) && Math.abs(c[0]/S-1)<=0.025).map(c=>+c[6]), IV=band.length?band.reduce((a, b)=>a+b, 0)/band.length*100:null;   // [S1980] 등가격 IV = 현물 ±2.5% 안 살아 있는 계약 IV 평균
+  const T=((+d.exp)+75600-((+d.asof>0)?+d.asof:nowMs/1000))/86400, sig=(IV!=null && T>0)?IV/100*Math.sqrt(T/365):null;   // [S1980] 만기 날 뉴욕 장 끝(≈ UTC 21시)까지 남은 날 · 흔들림 1배 폭
+  const HV=_optHv20(closes), sum=(a, i)=>a.reduce((s, c)=>s+(+c[i]||0), 0), vc=sum(C, 4), vp=sum(P, 4), oc=sum(C, 5), op=sum(P, 5);   // [S1980]
+  const tc=C.reduce((s, c)=>s+(+c[4]||0)*(+c[3]||0)*100, 0), tp=P.reduce((s, c)=>s+(+c[4]||0)*(+c[3]||0)*100, 0);   // [S1980] 거래대금 = 계약 × 마지막 값 × 100
+  const mx=a=>a.reduce((b, c)=>(!b || (+c[5]||0)>(+b[5]||0))?c:b, null), maxC=mx(C), maxP=mx(P);   // [S1980] 이 만기에서 미결제가 가장 많은 행사가(같으면 앞 = 낮은 행사가)
+  const ks=[...new Set(C.concat(P).map(c=>c[0]))].filter(k=>Math.abs(k/S-1)<=0.2), oi=k=>(+(CK.get(k)||[])[5]||0)+(+(PK.get(k)||[])[5]||0), top=ks.reduce((m, k)=>Math.max(m, oi(k)), 0);   // [S1980] 행사가 막대 후보 = 현물 ±20% 안
+  const lad=ks.filter(k=>k===K || oi(k)>=top*0.05).sort((a, b)=>(Math.abs(a-S)-Math.abs(b-S)) || (a-b)).slice(0, 9).sort((a, b)=>b-a).map(k=>({ k, c:+(CK.get(k)||[])[5]||0, p:+(PK.get(k)||[])[5]||0, atm:k===K }));   // [S1980] (콜 + 풋 미결제) ≥ 가장 큰 것의 5% · 현물에 가까운 9개(등가격 늘 넣음) · 높은 → 낮은
+  return { S, K, strad, em:(strad!=null)?strad/S*100:null, IV, nBand:band.length, HV, ivhv:(IV!=null && HV!=null)?IV-HV:null, lo:(sig!=null)?S*(1-sig):null, hi:(sig!=null)?S*(1+sig):null,   // [S1980]
+    vc, vp, oc, op, pcr:(oc>0)?op/oc:null, tc, tp, maxC:maxC?{ k:maxC[0], n:+maxC[5]||0 }:null, maxP:maxP?{ k:maxP[0], n:+maxP[5]||0 }:null, lad }; }   // [S1980]
+function _optWords(x){ const v=x.vc+x.vp, c=(v>0)?Math.round(x.vc/v*100):null, p=(c!=null)?100-c:null;   // [S1980] 말 고르기 — 콜 · 풋 차 10%p 안 = 비슷 · IV · 실제 차 2%p 안 = 비슷(사용자 14:22)
+  const cp=(c==null)?'거래 없음':((Math.abs(c-p)<10)?'콜 · 풋 비슷':((c>p)?'콜이 더 많음':'풋이 더 많음'));   // [S1980]
+  const ih=(x.ivhv==null)?((x.IV==null)?'옵션 흔들림 자료 없음':'실제 흔들림 자료 없음'):((Math.abs(x.ivhv)<2)?'실제와 비슷':('실제보다 '+Math.abs(x.ivhv).toFixed(1)+'%p '+((x.ivhv>0)?'높음':'낮음')));   // [S1980]
+  const t=x.tc+x.tp, tcp=(t>0)?Math.round(x.tc/t*100):null; return { c, p, cp, ih, tcp }; }   // [S1980]
+function _optNyDay(t){ try{ return new Date(t*1000).toLocaleDateString('en-CA', { timeZone:'America/New_York' }); }catch(_){ return new Date(t*1000).toISOString().slice(0, 10); } }   // [S1980] 뉴욕 날짜 YYYY-MM-DD
+function _optHtml(cx){ const T2='var(--text2)', T3='var(--text3)', E=window._sxOptC && window._sxOptC[cx.key], d=E && E.d, open=(window._sxOptOpen===cx.key);   // [S1980] 카드 글 — 받는 중 · 옵션 없음 · 못 받음 · 네 칸 + 행사가 막대 + 지표
+  const usd=v=>(v==null)?'—':('$'+(+v).toFixed(2)), pc=(v, n)=>(v==null)?'—':((+v).toFixed((n==null)?1:n)+'%'), n0=v=>Math.round(+v||0).toLocaleString('en-US'), sk=k=>'$'+(+k);   // [S1980]
+  const head=sub=>'<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px"><span style="font-size:13px;font-weight:800;color:var(--text)">⏳ 주식 옵션</span><span style="font-size:9.5px;color:'+T3+'">읽기 도움 · 판정 아님</span></div>'   // [S1980]
+    +'<div data-opt-meta="1" style="font-size:10px;color:'+T3+';margin-bottom:10px;line-height:1.45">'+sub+'</div>';   // [S1980]
+  const foot='<div style="font-size:9px;color:'+T3+';margin-top:9px;text-align:center;line-height:1.5">성적 주장 없음 · 옵션 숫자가 주가 방향을 알려준다는 뜻 아님 · 이 만기 하나만 셈</div>';   // [S1980]
+  if(!E) return head('옵션 받는 중…')+'<div style="height:64px;border-radius:10px;background:var(--surface2)"></div>'+foot;   // [S1980]
+  if(d && d.error==='no_options') return head('이 종목은 옵션이 없어요')+foot;   // [S1980]
+  const x=(d && !d.error)?_optCalc(d, cx.closes, Date.now()):null;   // [S1980]
+  if(!x) return head('옵션 자료를 못 받았어요(받기 실패 · 늦은 시세가 비었음)')+foot;   // [S1980]
+  const w=_optWords(x), ex=new Date((+d.exp)*1000).toISOString().slice(0, 10), md=ex.slice(5).replace('-', '/'), dd=Math.max(0, Math.ceil(((+d.exp)*1000-Date.now())/86400000));   // [S1980]
+  const meta='기준 '+((+d.asof>0)?_optNyDay(+d.asof).slice(5).replace('-', '/'):'—')+' '+((d.state==='REGULAR')?'장중':'마감')+' · '+((d.pick==='monthly')?'월물 ':'만기 ')+ex+' (D-'+dd+') · <span style="white-space:nowrap">현물 '+usd(x.S)+'</span> · 야후 옵션(늦은 시세)';   // [S1980]
+  const bar=(a, b)=>(a==null)?'':'<div style="display:flex;height:5px;border-radius:3px;overflow:hidden;margin:3px 0 5px"><div style="width:'+a+'%;background:'+_OPT_CL.f+'"></div><div style="width:'+b+'%;background:'+_OPT_PT.f+'"></div></div>';   // [S1980]
+  const tile=(i, lab, big, small, extra)=>'<div data-opt-tile="'+i+'" style="padding:9px 10px;border-radius:10px;background:var(--surface2)"><div style="font-size:9.5px;color:'+T3+'">'+lab+'</div>'   // [S1980]
+    +'<div data-opt-big="'+i+'" style="font-size:14px;font-weight:800;color:var(--text);margin:3px 0 3px;line-height:1.3;font-variant-numeric:tabular-nums">'+big+'</div>'+(extra||'')+'<div style="font-size:9.5px;color:'+T2+';line-height:1.45">'+small+'</div></div>';   // [S1980]
+  let h=head(meta)+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'   // [S1980] 네 칸
+    +tile(1, '만기까지 가격 범위', (x.lo==null)?'—':(usd(x.lo)+' ~<br>'+usd(x.hi)), md+'까지 · 옵션 값에 담긴 흔들림 1배 폭(정규분포로 보면 약 3번 중 2번 들어오는 폭)')   // [S1980]
+    +tile(2, '콜 · 풋 거래', w.cp, (w.c==null)?'기준일 거래 없음':('콜 '+w.c+'% · 풋 '+w.p+'% · 기준일 · 이 만기 · 방향 판단 아님'), bar(w.c, w.p))   // [S1980]
+    +tile(3, '옵션이 담은 흔들림', w.ih, (x.IV==null)?'등가격 계약이 비었음':('옵션 '+pc(x.IV)+' · '+((x.HV==null)?'일봉 20개가 없어 비교 못 함':('최근 20일 실제 '+pc(x.HV)))))   // [S1980]
+    +tile(4, '풋 / 콜 미결제', (x.pcr==null)?'—':x.pcr.toFixed(2), '풋 '+n0(x.op)+' ÷ 콜 '+n0(x.oc)+' 계약 · 1보다 크면 풋이 더 쌓임')+'</div>';   // [S1980]
+  if(x.lad.length){ const mxo=Math.max(1, ...x.lad.map(r=>Math.max(r.c, r.p)));   // [S1980] 행사가별 미결제 막대(콜 왼쪽 · 풋 오른쪽 · ◂ = 등가격)
+    h+='<div data-opt-lad="1" style="margin-top:10px;padding:9px 10px;border-radius:10px;background:var(--surface2)"><div style="display:flex;justify-content:space-between;font-size:9.5px;color:'+T3+';margin-bottom:6px"><span style="color:'+_OPT_CL.t+';font-weight:700">콜 미결제</span><span>행사가</span><span style="color:'+_OPT_PT.t+';font-weight:700">풋 미결제</span></div>';   // [S1980]
+    for(const r of x.lad) h+='<div data-opt-row="'+r.k+'" style="display:grid;grid-template-columns:1fr 58px 1fr;align-items:center;gap:6px;height:17px">'   // [S1980]
+      +'<div style="display:grid;grid-template-columns:40px 1fr;align-items:center;gap:4px"><span style="font-size:8.5px;color:'+T3+';text-align:right;font-variant-numeric:tabular-nums">'+n0(r.c)+'</span><div style="display:flex;justify-content:flex-end"><div style="height:7px;border-radius:2px;background:'+_OPT_CL.f+';width:'+Math.max(1, r.c/mxo*100).toFixed(1)+'%"></div></div></div>'   // [S1980]
+      +'<div style="text-align:center;font-size:10px;font-weight:'+(r.atm?800:600)+';color:var(--text);'+(r.atm?'background:var(--bg);border-radius:6px;outline:1px solid var(--border);':'')+'font-variant-numeric:tabular-nums">'+(+r.k)+(r.atm?' ◂':'')+'</div>'   // [S1980]
+      +'<div style="display:grid;grid-template-columns:1fr 40px;align-items:center;gap:4px"><div style="display:flex"><div style="height:7px;border-radius:2px;background:'+_OPT_PT.f+';width:'+Math.max(1, r.p/mxo*100).toFixed(1)+'%"></div></div><span style="font-size:8.5px;color:'+T3+';font-variant-numeric:tabular-nums">'+n0(r.p)+'</span></div></div>';   // [S1980]
+    h+='<div style="font-size:9px;color:'+T2+';margin-top:6px;line-height:1.45">◂ = 현물에 가장 가까운 행사가 · 이 만기 전체에서 가장 많이 쌓인 곳: 콜 '+(x.maxC?(sk(x.maxC.k)+'('+n0(x.maxC.n)+')'):'—')+' · 풋 '+(x.maxP?(sk(x.maxP.k)+'('+n0(x.maxP.n)+')'):'—')+'</div></div>'; }   // [S1980]
+  h+='<div data-opt-more="1" onclick="_optTap()" style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:8px 2px 2px;border-top:1px solid var(--border);cursor:pointer"><span style="font-size:11.5px;font-weight:800;color:var(--text)">'+(open?'▾':'▸')+' 옵션 지표 <span style="font-size:9.5px;font-weight:500;color:'+T3+'">콜 · 풋 · IV · 흔들림</span></span><span style="font-size:9.5px;color:'+T3+'">'+(open?'접기':'펼치기')+'</span></div>';   // [S1980] 누르면 펼침 · 다시 누르면 접힘
+  if(open){ const m=(i, lab, big, small, extra)=>'<div data-opt-m="'+i+'" style="padding:7px 2px;border-bottom:1px solid var(--border)"><div style="font-size:9.5px;color:'+T3+'">'+lab+'</div><div style="font-size:15px;font-weight:800;color:var(--text);margin:2px 0;font-variant-numeric:tabular-nums">'+big+'</div>'+(extra||'')+'<div style="font-size:9px;color:'+T2+';line-height:1.45">'+small+'</div></div>';   // [S1980] 옵션 지표 여섯
+    h+='<div data-opt-panel="1" style="display:grid;grid-template-columns:1fr 1fr;column-gap:12px">'   // [S1980]
+      +m(1, '거래량 콜 : 풋', (w.c==null)?'—':(w.c+' : '+w.p), '기준일 · 이 만기 계약 수 · 콜 '+n0(x.vc)+' · 풋 '+n0(x.vp), bar(w.c, w.p))   // [S1980]
+      +m(2, '풋 / 콜 미결제 비율', (x.pcr==null)?'—':x.pcr.toFixed(2), '풋 계약 ÷ 콜 계약 · 어느 쪽이 더 쌓였는지')   // [S1980]
+      +m(3, '등가격 IV', pc(x.IV), '옵션 값에서 거꾸로 셈한 연율 흔들림 · 현물 ±2.5% 안 행사가 '+x.nBand+'개 평균')   // [S1980]
+      +m(4, '기대 변동폭', (x.em==null)?'—':('±'+pc(x.em, 2)), '만기 '+md+'까지 · 등가격('+((x.K!=null)?sk(x.K):'—')+') 콜 + 풋 값 ÷ 현물')   // [S1980]
+      +m(5, 'IV − HV', (x.ivhv==null)?'—':(((x.ivhv>0)?'+':'−')+Math.abs(x.ivhv).toFixed(1)+'%p'), '등가격 IV '+pc(x.IV)+' − 지난 20거래일 실제 흔들림 '+pc(x.HV))   // [S1980]
+      +m(6, '거래대금 콜 : 풋', (w.tcp==null)?'—':(w.tcp+' : '+(100-w.tcp)), '그날 거래된 옵션 값(계약 × 마지막 값) 중 콜과 풋의 몫')+'</div>'; }   // [S1980]
+  return h+foot; }   // [S1980]
+async function _optLoad(cx){ const C=window._sxOptC || (window._sxOptC={}), P=window._sxOptP || (window._sxOptP={});   // [S1980] 받기(종목마다 세션에 한 번) → 카드 다시 그림
+  if(!C[cx.key] && !P[cx.key]) P[cx.key]=(async()=>{ let d=null;   // [S1980]
+    try{ const r=(typeof _fetchWithRetry==='function')?await _fetchWithRetry(WORKER_BASE+'/yf/options?symbol='+encodeURIComponent(cx.code), null, 25000, 1):await fetch(WORKER_BASE+'/yf/options?symbol='+encodeURIComponent(cx.code)); if(r && r.ok) d=await r.json(); }catch(_){ d=null; }   // [S1980]
+    C[cx.key]={ d:(d && (d.error==='no_options' || Array.isArray(d.calls)))?d:null }; delete P[cx.key]; })();   // [S1980] 502(받기 실패) · 이상한 몸 = 못 받음
+  try{ if(P[cx.key]) await P[cx.key]; }catch(_){}   // [S1980]
+  try{ const el=document.getElementById('sxOptCard'); if(el && el.getAttribute('data-key')===cx.key){ el.innerHTML=_optHtml(window._sxOptCx || cx); } }catch(_){} }   // [S1980] 그 사이 다른 종목이면 안 그림
+function _optTap(){ try{ const cx=window._sxOptCx, el=document.getElementById('sxOptCard'); if(!cx || !el) return; window._sxOptOpen=(window._sxOptOpen===cx.key)?null:cx.key; if(typeof _sxVib==='function') _sxVib(8); el.innerHTML=_optHtml(cx); }catch(_){} }   // [S1980] 옵션 지표 펼침 · 접힘
+if(typeof window!=='undefined'){ window._optTap=_optTap; }   // [S1980]
+function _optCloses(stock, indicators){ try{ let rows=null;   // [S1980] 20일 실제 흔들림용 일봉 종가 — 지금 TF 가 일봉이면 지금 봉 · 아니면 멀티TF 일봉 보관(종목 바뀌면 비워짐 · 없으면 null)
+  if(typeof _analTF==='undefined' || _analTF==='day') rows=(indicators && indicators._advanced && Array.isArray(indicators._advanced.rows))?indicators._advanced.rows:(Array.isArray(stock._lastAnalCandles)?stock._lastAnalCandles:null);   // [S1980]
+  if(!rows && typeof _analTFCache!=='undefined' && _analTFCache.day && Array.isArray(_analTFCache.day.rows)) rows=_analTFCache.day.rows;   // [S1980]
+  return rows?rows.slice(-25).map(r=>+((r.close!=null)?r.close:r.c)):null; }catch(_){ return null; } }   // [S1980]
+function _buildOptCard(stock, indicators){ try{ const mk=String((stock && (stock._mkt||stock.market)) || (typeof currentMarket!=='undefined'?currentMarket:'')).toLowerCase();   // [S1980] 🏛️ 카드와 같은 시장 읽기 · US 만
+  if(mk!=='us' || !stock || !stock.code) return '';   // [S1980]
+  const code=String(stock.code).toUpperCase(), cx={ code, key:'us:'+code, closes:_optCloses(stock, indicators) }; window._sxOptCx=cx; if(window._sxOptOpen && window._sxOptOpen!==cx.key) window._sxOptOpen=null;   // [S1980]
+  if(!(window._sxOptC && window._sxOptC[cx.key])) setTimeout(()=>{ _optLoad(cx); }, 0);   // [S1980] 처음 = 받는 중 → 받은 뒤 다시 그림 · 두 번째부터(TF 바꿈 등) 바로
+  return '<div class="anal-header-card" id="sxOptCard" data-key="'+cx.key+'" style="margin-top:10px;text-align:left;word-break:keep-all">'+_optHtml(cx)+'</div>'; }catch(_e){ return ''; } }   // [S1980]
 if(typeof window!=='undefined'){ window._pcIn=_pcIn; window._pcCur=_pcCur; }   // [S1955]
 function _buildPredictLab(inner){
   return '<div id="sxPredLab" style="margin:14px 0 10px;padding:10px 8px 0;border-radius:14px;border:1px solid #7c3aed55;background:#7c3aed0a">'
@@ -28754,6 +28833,7 @@ function renderAnalysisResult(stock, scores, indicators, qs, analTime, sectorItp
     ${(()=>{ try{ return _buildCndCard(stock, indicators); }catch(_eCnd1846){ console.warn('[S1846] 캔들 · 차트 읽기 카드 실패', _eCnd1846); return ''; } })()}<!-- [S1846] 🕯️ 캔들 · 차트 읽기 카드(보여주기 · 옛 캔들 패턴 칸 병합) — 추세 읽기 카드 아래 -->
     ${(()=>{ try{ return _buildPcCard(stock, indicators); }catch(_ePc1955){ console.warn('[S1955] 포지션 계산 카드 실패', _ePc1955); return ''; } })()}<!-- [S1955] 🧮 포지션 계산(계산만 · 판정 아님 · 매수(현물)만) — 🕯️ 캔들 · 차트 읽기 아래 -->
     ${(()=>{ try{ return _build6pCard(stock, indicators); }catch(_e6p1979){ console.warn('[S1979] 대가 6원칙 카드 실패', _e6p1979); return ''; } })()}<!-- [S1979] 🏛️ 대가 6원칙(읽기 도움 · 판정 아님 · 성적 주장 없음) — 🧮 포지션 계산 아래 · KR · US 만 -->
+    ${(()=>{ try{ return _buildOptCard(stock, indicators); }catch(_eOpt1980){ console.warn('[S1980] 주식 옵션 카드 실패', _eOpt1980); return ''; } })()}<!-- [S1980] ⏳ 주식 옵션(읽기 도움 · 판정 아님 · 성적 주장 없음) — 🏛️ 대가 6원칙 아래 · US 만 -->
     <div class="anal-header-card" style="margin-top:10px">
       <!-- [S969→S970] 레시피 해석 카드 — 구 점수축 카드2(threeStageReport 판정) + S69 실전가이드(_pgShared) 대체.
            설계: SIGNALX_시즌1_해석전환_설계.md. 시즌1 = "레시피의 구도적 해석기"(판정 아님).
