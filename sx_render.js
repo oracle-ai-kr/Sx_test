@@ -17375,6 +17375,92 @@ function _buildPcCard(stock, indicators){ try{ const mk=String((stock && (stock.
   const rows=(indicators && indicators._advanced && Array.isArray(indicators._advanced.rows))?indicators._advanced.rows:(Array.isArray(stock._lastAnalCandles)?stock._lastAnalCandles:[]), lr=rows.length?rows[rows.length-1]:null;   // [S1955]
   const px=(+stock.price>0)?+stock.price:(lr?+((lr.close!=null)?lr.close:lr.c):NaN); if(!(px>0)) return '';   // [S1955] 진입 기본 = 현재가(없으면 마지막 봉 종가)
   const cx={ mk, code:String(stock.code), px, rows }; try{ window._sxPcCtx=cx; }catch(_){} return _pcCardHtml(cx); }catch(_e){ return ''; } }   // [S1955] · [S1961] rows = 〰️ 보통 흔들림 계산(지금 분석 TF 봉)
+// ── [S1979] 🏛️ 대가 6원칙 — 읽기 도움 · 판정 아님 · 성적 주장 없음 · 사용자 2026-12-05 02:05 '문서파일의 6원칙 … 6칸 불켜짐' · 07:06 '전구 … 파스텔톤' · 07:11 '전부 제안대로 해줘'(A 한 줄 · 연한 파스텔 · US 워커 같이)
+//   [S1979] 기준 = 사용자 문서 원칙1~6 그대로(그레이엄 값만 책대로: PER(3년 평균 이익) 15 이하 그리고 (PBR 1.5 이하 또는 PER×PBR 22.5 이하)) · 이익 성장 = 순이익 연평균 4년(액면분할에 안 흔들리게) · PER · PBR · PSR = 현재가 ÷ 사업보고서 숫자(주식 수 = 순이익 ÷ EPS)
+//   [S1979] 자료 = KR DART 사업보고서 두 번(최근 · 3년 전 → 6개 사업연도) · US 워커 /sec/finance(yearsAll · 없으면 years 3년) · 규모 = KR 앱 종목 명단(코스피+코스닥) 시총 순위 1000 안 · US 앱 목록(S&P500 · 나스닥100 · 다우) 안 · 코인 = 카드 없음
+const _6P_INFO=[['버핏','워런 버핏','꾸준히 증명된 수익력 · 적은 빚으로 내는 높은 자기자본이익률 · 이해하기 쉬운 사업 — 미래 전망이나 턴어라운드에 기대지 않음','버크셔 해서웨이 연차보고서의 인수 기준'],   // [S1979]
+  ['그레이엄','벤저민 그레이엄','충분한 규모 · 재무건전성 · 장기 흑자를 함께 보고, 3년 평균 이익 기준 PER 15 · PBR 1.5(또는 둘의 곱 22.5) 안에서','『현명한 투자자』 14장 — 방어적 투자자의 종목 선택'],   // [S1979]
+  ['린치','피터 린치','이익 성장률과 PER 을 함께 봄 — 둘이 비슷하면(PEG 1) 대체로 적정한 값','『One Up on Wall Street』(1989)'],   // [S1979]
+  ['피셔','켄 피셔','이익이 덜 드러난 성장 기업은 PSR 로 값을 봄 — 0.75 이하 매수 기준 · 1.5 초과는 피함 · 3~6 은 매도 구간','『Super Stocks』(1984)'],   // [S1979]
+  ['멍거','찰리 멍거','평범한 기업을 아주 싸게보다 좋은 기업을 합리적인 값에','데일리 저널 · 웨스코 주주총회에서 되풀이한 원칙'],   // [S1979]
+  ['막스','하워드 막스','가치와 값의 차이 · 손실 가능성을 먼저 — 영구 손실을 피하고 안전마진부터','『투자에 대한 생각』(2011)과 오크트리 메모']];   // [S1979]
+const _6P_PAL={ ok:{ f:'#a8e6c1', s:'#6cc595', g:'rgba(108,197,149,.6)', t:'#2f9e66' }, no:{ f:'#f9b4b4', s:'#e98a8a', g:'rgba(233,138,138,.6)', t:'#d0605f' }, na:{ f:'#e6e9ee', s:'#bcc3cc', g:null, t:'#8a93a0' } }, _6P_W={ ok:'맞음', no:'안 맞음', na:'볼 수 없음' };   // [S1979] 연한 파스텔(시안 1)
+function _6pBulb(st, h){ const c=_6P_PAL[st]||_6P_PAL.na, on=(st==='ok' || st==='no'), w=Math.round(h*24/32);   // [S1979] 전구 = 앱이 그리는 SVG(이모지는 폰마다 그림 · 색이 달라서) · 꺼진 전구 = 볼 수 없음
+  return '<svg data-6p-bulb="'+st+'" width="'+w+'" height="'+h+'" viewBox="0 0 24 32" style="display:'+(h<20?'inline-block':'block;margin:0 auto')+';overflow:visible'+(c.g?';filter:drop-shadow(0 0 5px '+c.g+')':'')+'">'   // [S1979]
+    +'<path d="M12 1.6C6.4 1.6 2.8 5.8 2.8 10.6c0 3.3 1.7 5.5 3.5 7.3 1.1 1.1 1.7 2.3 1.7 3.7v.6h8v-.6c0-1.4.6-2.6 1.7-3.7 1.8-1.8 3.5-4 3.5-7.3C21.2 5.8 17.6 1.6 12 1.6z" fill="'+c.f+'" stroke="'+c.s+'" stroke-width="1.2"/>'   // [S1979]
+    +'<ellipse cx="8.3" cy="8.2" rx="1.7" ry="2.8" transform="rotate(-28 8.3 8.2)" fill="#fff" opacity="'+(on?.6:.45)+'"/>'+(on?'<path d="M9.4 15.2l1.3-2.1 1.3 2.1 1.3-2.1 1.3 2.1" fill="none" stroke="'+c.s+'" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>':'')   // [S1979]
+    +'<rect x="7.9" y="22.6" width="8.2" height="2.5" rx="1.1" fill="#c3c8d0"/><rect x="8.3" y="25.4" width="7.4" height="2.3" rx="1.1" fill="#aeb4bd"/><rect x="10" y="28" width="4" height="1.9" rx=".95" fill="#959ca7"/></svg>'; }   // [S1979]
+function _6pNum(s){ if(s==null) return null; const t=String(s).replace(/,/g,'').trim(); if(t==='' || t==='-') return null; const v=Number(t); return (v===v)?v:null; }   // [S1979]
+function _6pRowsDart(d){ if(!d || !Array.isArray(d.items) || !d.items.length || !(+d.year>0)) return [];   // [S1979] DART 응답 하나 → 세 사업연도(당기 · 전기 · 전전기)
+  const IS=['손익계산서','포괄손익계산서'], it=d.items, pick=(sjs, re)=>{ for(const sj of sjs){ const x=it.find(i=>i.sj===sj && re.test(i.account)); if(x) return x; } return null; };   // [S1979]
+  const R={ rev:pick(IS, /^(매출액|수익\(매출액\)|매출)$/), op:pick(IS, /^영업이익(\(손실\))?$/),   // [S1979] 매출 줄 = 매출액 · 수익(매출액) · 매출(은행 · 보험 대부분은 없음)
+    ni:pick(['손익계산서'], /^(지배기업소유주지분순이익|지배기업의 소유주에게 귀속되는 당기순이익(\(손실\))?|지배기업 소유주지분)$/) || pick(IS, /^당기순이익(\(손실\))?$/), eps:pick(IS, /^기본주당(순)?이익(\(손실\))?$/),   // [S1979] 순이익 = 지배주주 몫(없으면 당기순이익)
+    eqP:pick(['재무상태표'], /^지배기업( 소유주지분|의 소유주에게 귀속되는 자본)$/), eqT:pick(['재무상태표'], /^자본총계$/), debt:pick(['재무상태표'], /^부채총계$/) };   // [S1979]
+  return [['current',0],['previous',1],['beforePrev',2]].map(([k, i])=>{ const o={ year:(+d.year)-i }; for(const f in R) o[f]=R[f]?_6pNum(R[f][k]):null; if(o.eqP==null) o.eqP=o.eqT; return o; }); }   // [S1979]
+function _6pRowsSec(d){ const ys=(d && Array.isArray(d.yearsAll) && d.yearsAll.length)?d.yearsAll:((d && Array.isArray(d.years))?d.years:[]), A=(d && d.annual) || {}, m=v=>(v==null)?null:v*1e6;   // [S1979] SEC(백만 달러) → 달러 · yearsAll 없으면(옛 워커) 3년
+  return ys.map(y=>{ const a=A[y]; return a?{ year:+y, rev:m(a.revenue), op:m(a.operatingIncome), ni:m(a.netIncome), eps:(a.eps!=null)?a.eps:null, eqP:m(a.equity), eqT:m(a.equity), debt:m(a.liabilities) }:null; }).filter(Boolean); }   // [S1979]
+function _6pMerge(lists){ const M={}; for(const L of lists) for(const o of (L||[])) if(o && !M[o.year]) M[o.year]=o; return Object.keys(M).map(k=>M[k]).sort((a, b)=>b.year-a.year); }   // [S1979] 해마다 먼저 온 것(최근 보고서) · 최근 → 옛
+function _6pSize(mk, code){ try{ if(typeof OracleData==='undefined') return null;   // [S1979] 그레이엄 '충분한 규모' — KR 앱 종목 명단 시총 순위 · US 앱 목록 안팎 · 명단 없으면 null(볼 수 없음)
+    if(mk==='kr'){ const all=[].concat(OracleData.get('kospi')||[], OracleData.get('kosdaq')||[]); if(!all.length) return null; const me=all.find(x=>String(x.code)===String(code)); if(!me || !(+me.mcap>0)) return null;   // [S1979]
+      const rk=1+all.filter(x=>+x.mcap>+me.mcap).length; return { big:rk<=1000, val:'시총 '+rk.toLocaleString()+'위' }; }   // [S1979]
+    const L=[['us_sp500','S&P500'],['us_ndx','나스닥100'],['us_dow','다우']], C=String(code).toUpperCase(); let any=false;   // [S1979]
+    for(const [k, nm] of L){ const a=OracleData.get(k)||[]; if(a.length) any=true; if(a.some(x=>String(x.code).toUpperCase()===C)) return { big:true, val:nm }; }   // [S1979]
+    return any?{ big:false, val:'앱 목록 밖' }:null; }catch(_){ return null; } }   // [S1979]
+function _6pCalc(fy, px, size){ const y5=fy.slice(0, 5), L=fy[0] || {}, hasRev=(L.rev!=null && L.rev>0), n5=(y5.length>=5);   // [S1979] 칸 여섯 — st ok(맞음) · no(안 맞음) · na(볼 수 없음 · why)
+  const sh=(L.ni && L.eps)?L.ni/L.eps:null, per=(L.eps>0)?px/L.eps:null, e3=fy.slice(0, 3).map(x=>x.eps), a3=(e3.length===3 && e3.every(v=>v!=null))?(e3[0]+e3[1]+e3[2])/3:null, per3=(a3>0)?px/a3:null;   // [S1979]
+  const bps=(sh && L.eqP)?L.eqP/sh:null, pbr=(bps>0)?px/bps:null, roe=(L.ni!=null && L.eqP)?L.ni/L.eqP*100:null, dr=(L.debt!=null && L.eqT)?L.debt/L.eqT*100:null;   // [S1979]
+  const opm=(hasRev && L.op!=null)?L.op/L.rev*100:null, psr=(hasRev && sh)?px*sh/L.rev:null, allPos=k=>n5 && y5.every(x=>x[k]!=null && x[k]>0), yrs=n5?(y5[4].year+'~'+y5[0].year):'';   // [S1979]
+  const f1=(v, th)=>(v==null)?'—':(Math.abs(v)>=100?Math.round(v).toLocaleString():((th!=null && Math.abs(v-th)<0.05)?v.toFixed(2):v.toFixed(1))), f2=v=>(v==null)?'—':v.toFixed(2);   // [S1979] 문턱 가까이면 두 자리(7.95 가 8.0 으로 보이지 않게)
+  const ok=(p, label, val, book)=>({ p:!!p, label, val, book:!!book }), gray=why=>({ st:'na', why, rows:[] }), lamp=rows=>({ st:rows.every(r=>r.p)?'ok':'no', rows });   // [S1979]
+  const FIN='매출 줄이 없음(은행 · 보험 대부분) — 원칙이 금융사를 따로 봤고 그 기준은 옮기지 못함', N5='5개 사업연도 자료 없음', out=[];   // [S1979]
+  out.push(!hasRev?gray(FIN):!n5?gray(N5):lamp([ ok(roe!=null && roe>=15, 'ROE 15% 이상', f1(roe, 15)+'%'), ok(dr!=null && dr<=50, '부채비율 50% 이하', f1(dr)+'%'), ok(allPos('ni'), '5개 사업연도 모두 흑자', yrs) ]));   // [S1979] 1 버핏
+  out.push(!hasRev?gray(FIN):!n5?gray(N5):!size?gray('규모 자료 없음(앱 종목 명단)'):lamp([ ok(allPos('ni'), '5개 사업연도 모두 흑자(책은 10년)', yrs), ok(size.big, '충분한 규모(시총 상위 1000 안)', size.val),   // [S1979] 2 그레이엄
+    ok(per3!=null && per3<=15, 'PER(3년 평균 이익) 15 이하', f1(per3), true), ok(pbr!=null && (pbr<=1.5 || (per3!=null && per3*pbr<=22.5)), 'PBR 1.5 이하 또는 PER×PBR 22.5 이하', f2(pbr)+' · 곱 '+f1((per3!=null && pbr!=null)?per3*pbr:null), true) ]));   // [S1979]
+  let g=null; if(n5 && y5[0].ni>0 && y5[4].ni>0) g=(Math.pow(y5[0].ni/y5[4].ni, 1/4)-1)*100; const gc=(g==null)?null:Math.min(g, 50), peg=(per!=null && gc>0)?per/gc:null;   // [S1979] 3 린치 — 순이익 연평균 4년 · 상한 50%
+  out.push(!hasRev?gray(FIN):!n5?gray(N5):!allPos('ni')?gray('적자 해가 낌 — 린치는 회생주로 따로 분류'):lamp([ ok(gc!=null && gc>0, '이익 성장(순이익 연평균 4년 · 상한 50%)', f1(g)+'%'+((g>50)?' → 50%':'')), ok(peg!=null && peg<=1, 'PEG(PER ÷ 성장률) 1 이하', f2(peg)+' (PER '+f1(per)+')', true) ]));   // [S1979]
+  const zone=(psr==null)?'':(psr<=0.75)?'0.75 이하':(psr<=1.5)?'0.75~1.5':(psr<3)?'1.5 초과 · 피함':(psr<=6)?'3~6 · 매도 구간':'6 초과';   // [S1979] 4 피셔
+  out.push(!hasRev?gray(FIN):lamp([ ok(psr!=null && psr<=0.75, 'PSR 0.75 이하', f2(psr)+' ('+zone+')', true), ok(L.ni!=null && L.ni>0, '지금 흑자', L.year+' 사업연도'), ok(dr!=null && dr<=100, '부채비율 100% 이하', f1(dr)+'%') ]));   // [S1979]
+  out.push(!hasRev?gray(FIN):lamp([ ok(opm!=null && opm>=8, '영업이익률 8% 이상', f1(opm, 8)+'%'), ok(roe!=null && roe>=10, 'ROE 10% 이상', f1(roe, 10)+'%'), ok(per!=null && per<=25, 'PER 25 이하', f1(per)) ]));   // [S1979] 5 멍거
+  out.push(!hasRev?gray(FIN):!n5?gray(N5):lamp([ ok(pbr!=null && pbr<=1.0, 'PBR 1.0 이하', f2(pbr)), ok(allPos('op'), '영업이익 5개 사업연도 모두 흑자', yrs), ok(dr!=null && dr<=150, '부채비율 150% 이하', f1(dr)+'%') ]));   // [S1979] 6 막스
+  return out; }   // [S1979]
+function _6pHtml(cx){ const T2='var(--text2)', T3='var(--text3)', D=window._sx6pC && window._sx6pC[cx.key], open=(window._sx6pOpen && window._sx6pOpen.key===cx.key)?window._sx6pOpen.i:null;   // [S1979] 카드 글 — 받는 중 · 못 받음 · 칸 여섯(+ 펼친 칸)
+  const L=(D && D.fy && D.fy.length)?_6pCalc(D.fy, cx.px, D.size):null, U=v=>(cx.mk==='us')?('$'+(+v).toFixed(2)):(Math.round(v).toLocaleString()+'원');   // [S1979]
+  let h='<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px"><span style="font-size:13px;font-weight:800;color:var(--text)">🏛️ 대가 6원칙</span><span style="font-size:9.5px;color:'+T3+'">읽기 도움 · 판정 아님</span></div>';   // [S1979]
+  h+='<div data-6p-meta="1" style="font-size:10px;color:'+T3+';margin-bottom:10px;line-height:1.45">지금 숫자가 원칙의 기준에 맞는지만 · '+(L?(D.meta+' · 현재가 '+U(cx.px)):(D?'재무 자료를 못 받았어요(ETF · 새로 상장 · 받기 실패)':'사업보고서 받는 중…'))+'</div>';   // [S1979]
+  const st=i=>L?L[i].st:'na';   // [S1979]
+  h+='<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:3px">'+_6P_INFO.map((p, i)=>{ const c=_6P_PAL[st(i)], sel=(open===i && L);   // [S1979] 전구 여섯 한 줄(시안 A)
+    return '<div data-6p-i="'+i+'" data-6p-st="'+st(i)+'"'+(L?' onclick="_6pTap('+i+')"':'')+' style="text-align:center;padding:6px 0 5px;border-radius:10px;'+(L?'cursor:pointer;':'')+(sel?'background:var(--surface2);outline:1.5px solid '+c.s:'')+'">'+_6pBulb(st(i), 30)   // [S1979]
+      +'<div style="font-size:10.5px;font-weight:700;margin-top:6px;color:'+((st(i)==='na')?T3:'var(--text)')+'">'+p[0]+'</div></div>'; }).join('')+'</div>';   // [S1979]
+  if(L){ const n=s=>L.filter(x=>x.st===s).length;   // [S1979] 셈 줄
+    h+='<div data-6p-cnt="1" style="display:flex;justify-content:center;gap:12px;font-size:10px;color:'+T2+';margin-top:9px">'+['ok','no','na'].map(s=>'<span style="display:inline-flex;align-items:center;gap:3px">'+_6pBulb(s, 13)+_6P_W[s]+' '+n(s)+'</span>').join('')+'</div>';   // [S1979]
+    if(open!=null && L[open]){ const l=L[open], p=_6P_INFO[open], c=_6P_PAL[l.st];   // [S1979] 펼친 칸 — 기준마다 ✓ / ✗ · 실제 숫자 · 공개된 곳
+      h+='<div data-6p-panel="'+open+'" style="margin-top:10px;padding:10px 11px;border-radius:10px;background:var(--surface2);text-align:left"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:12px;font-weight:800;color:var(--text)">'+p[1]+'</span><span style="font-size:11px;font-weight:800;color:'+c.t+'">'+_6P_W[l.st]+'</span></div>';   // [S1979]
+      h+='<div style="font-size:10px;color:'+T2+';margin:4px 0 8px;line-height:1.5">'+p[2]+'</div>'+((l.st==='na')?'<div data-6p-why="1" style="font-size:10.5px;color:'+T2+';line-height:1.5">'+l.why+'</div>':'');   // [S1979]
+      for(const r of l.rows) h+='<div data-6p-row="'+(r.p?1:0)+'" style="display:flex;align-items:center;gap:7px;padding:5px 0;border-top:1px solid var(--border)"><span style="font-size:11px;font-weight:900;width:12px;color:'+(r.p?_6P_PAL.ok.t:_6P_PAL.no.t)+'">'+(r.p?'✓':'✗')+'</span>'   // [S1979]
+        +'<span style="font-size:10.5px;color:var(--text);flex:1">'+r.label+(r.book?' <span style="font-size:8.5px;color:'+T3+';border:1px solid var(--border);border-radius:4px;padding:0 3px">책</span>':'')+'</span><span style="font-size:10.5px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums">'+r.val+'</span></div>';   // [S1979]
+      h+='<div style="font-size:9px;color:'+T3+';margin-top:7px;line-height:1.5">'+((l.st!=='na')?"'책' = 원래 책에 있는 숫자 · 표시 없는 줄 = 문서가 옮기거나 붙인 기준 · PER · PBR · PSR = 현재가 ÷ 사업보고서 숫자 · ":'')+'원칙이 공개된 곳: '+p[3]+'</div></div>'; } }   // [S1979]
+  h+='<div style="font-size:9px;color:'+T3+';margin-top:9px;text-align:center">성적 주장 없음 · 기준에 맞은 종목이 더 올랐다는 뜻 아님'+(L?(' · '+((open==null)?'칸을 누르면 기준별 숫자':'다른 칸을 누르면 바뀜')):'')+'</div>';   // [S1979]
+  return h; }   // [S1979]
+async function _6pGet(url){ try{ const r=(typeof _fetchWithRetry==='function')?await _fetchWithRetry(url, null, 25000, 1):await fetch(url); if(!r || !r.ok) return null; return await r.json(); }catch(_){ return null; } }   // [S1979]
+async function _6pLoad(cx){ const C=window._sx6pC || (window._sx6pC={}), P=window._sx6pP || (window._sx6pP={});   // [S1979] 받기(종목마다 한 번 · 세션 안 다시 씀) → 카드 다시 그림
+  if(!C[cx.key] && !P[cx.key]) P[cx.key]=(async()=>{ let fy=[], meta='';   // [S1979]
+    try{ if(cx.mk==='kr'){ const y0=new Date().getFullYear(); let d1=null, Y=0;   // [S1979] 최근 사업보고서(올해-1 → 올해-2) + 3년 전 사업보고서
+        for(const y of [y0-1, y0-2]){ const d=await _6pGet(WORKER_BASE+'/dart/finance?stock_code='+cx.code+'&year='+y+'&report=annual'); if(d && Array.isArray(d.items) && d.items.length){ d1=d; Y=y; break; } }   // [S1979]
+        if(d1){ const d2=await _6pGet(WORKER_BASE+'/dart/finance?stock_code='+cx.code+'&year='+(Y-3)+'&report=annual'); fy=_6pMerge([_6pRowsDart(d1), _6pRowsDart(d2)]); meta=Y+' 사업보고서'; } }   // [S1979]
+      else { const d=await _6pGet(WORKER_BASE+'/sec/finance?ticker='+encodeURIComponent(String(cx.code).toUpperCase())); fy=_6pRowsSec(d); if(fy.length) meta='SEC 연간 보고서 FY'+fy[0].year; } }catch(_){ fy=[]; }   // [S1979]
+    C[cx.key]={ fy, meta, size:_6pSize(cx.mk, cx.code) }; delete P[cx.key]; })();   // [S1979]
+  try{ if(P[cx.key]) await P[cx.key]; }catch(_){}   // [S1979]
+  try{ const el=document.getElementById('sx6pCard'); if(el && el.getAttribute('data-key')===cx.key){ const c2=window._sx6pCx || cx; el.innerHTML=_6pHtml(c2); } }catch(_){} }   // [S1979] 그 사이 다른 종목이면 안 그림
+function _6pTap(i){ try{ const cx=window._sx6pCx, el=document.getElementById('sx6pCard'); if(!cx || !el) return; const o=window._sx6pOpen;   // [S1979] 같은 칸 다시 누르면 접음
+  window._sx6pOpen=(o && o.key===cx.key && o.i===i)?null:{ key:cx.key, i }; if(typeof _sxVib==='function') _sxVib(8); el.innerHTML=_6pHtml(cx); }catch(_){} }   // [S1979]
+if(typeof window!=='undefined'){ window._6pTap=_6pTap; }   // [S1979]
+function _build6pCard(stock, indicators){ try{ const mk=String((stock && (stock._mkt||stock.market)) || (typeof currentMarket!=='undefined'?currentMarket:'')).toLowerCase();   // [S1979] 🧮 카드와 같은 시장 · 현재가 읽기 · KR · US 만
+  if((mk!=='kr' && mk!=='us') || !stock || !stock.code) return '';   // [S1979]
+  const rows=(indicators && indicators._advanced && Array.isArray(indicators._advanced.rows))?indicators._advanced.rows:(Array.isArray(stock._lastAnalCandles)?stock._lastAnalCandles:[]), lr=rows.length?rows[rows.length-1]:null;   // [S1979]
+  const px=(+stock.price>0)?+stock.price:(lr?+((lr.close!=null)?lr.close:lr.c):NaN); if(!(px>0)) return '';   // [S1979]
+  const cx={ mk, code:String(stock.code), px, key:mk+':'+String(stock.code) }; window._sx6pCx=cx; if(window._sx6pOpen && window._sx6pOpen.key!==cx.key) window._sx6pOpen=null;   // [S1979]
+  if(!(window._sx6pC && window._sx6pC[cx.key])) setTimeout(()=>{ _6pLoad(cx); }, 0);   // [S1979] 처음 = 받는 중 칸 → 받은 뒤 다시 그림 · 두 번째부터(TF 바꿈 등) 바로
+  return '<div class="anal-header-card" id="sx6pCard" data-key="'+cx.key+'" data-mk="'+mk+'" style="margin-top:10px;text-align:left">'+_6pHtml(cx)+'</div>'; }catch(_e){ return ''; } }   // [S1979]
 if(typeof window!=='undefined'){ window._pcIn=_pcIn; window._pcCur=_pcCur; }   // [S1955]
 function _buildPredictLab(inner){
   return '<div id="sxPredLab" style="margin:14px 0 10px;padding:10px 8px 0;border-radius:14px;border:1px solid #7c3aed55;background:#7c3aed0a">'
@@ -28667,6 +28753,7 @@ function renderAnalysisResult(stock, scores, indicators, qs, analTime, sectorItp
     ${(()=>{ try{ return _buildPredSumCard(stock, indicators); }catch(_ePs1931){ console.warn('[S1931] 예측 모아보기 카드 실패', _ePs1931); return ''; } })()}<!-- [S1931] 🔮 예측 모아보기(읽기 도움 · 판정 아님) — 추세 읽기 카드 아래 · 값 = 각 카드가 그린 값 -->
     ${(()=>{ try{ return _buildCndCard(stock, indicators); }catch(_eCnd1846){ console.warn('[S1846] 캔들 · 차트 읽기 카드 실패', _eCnd1846); return ''; } })()}<!-- [S1846] 🕯️ 캔들 · 차트 읽기 카드(보여주기 · 옛 캔들 패턴 칸 병합) — 추세 읽기 카드 아래 -->
     ${(()=>{ try{ return _buildPcCard(stock, indicators); }catch(_ePc1955){ console.warn('[S1955] 포지션 계산 카드 실패', _ePc1955); return ''; } })()}<!-- [S1955] 🧮 포지션 계산(계산만 · 판정 아님 · 매수(현물)만) — 🕯️ 캔들 · 차트 읽기 아래 -->
+    ${(()=>{ try{ return _build6pCard(stock, indicators); }catch(_e6p1979){ console.warn('[S1979] 대가 6원칙 카드 실패', _e6p1979); return ''; } })()}<!-- [S1979] 🏛️ 대가 6원칙(읽기 도움 · 판정 아님 · 성적 주장 없음) — 🧮 포지션 계산 아래 · KR · US 만 -->
     <div class="anal-header-card" style="margin-top:10px">
       <!-- [S969→S970] 레시피 해석 카드 — 구 점수축 카드2(threeStageReport 판정) + S69 실전가이드(_pgShared) 대체.
            설계: SIGNALX_시즌1_해석전환_설계.md. 시즌1 = "레시피의 구도적 해석기"(판정 아님).
