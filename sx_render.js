@@ -165,7 +165,7 @@ function _renderResultsCore(){
   const arrow = (k)=> sortKey===k ? (sortDir==='desc'?'▼':'▲') : '';
   const sorted = (k)=> sortKey===k ? ' sorted' : '';
   const hasScore = filtered.some(s=>s._score!=null);
-  const scanTimeStr = _lastScanTime ? fmtTime(_lastScanTime) : '';
+  const scanTimeStr = _lastScanTime ? _sxScanTimeStr(_lastScanTime) : '';   // [S1983] 오늘이 아니면 날짜도
 
   // S99-3: Phase B — 5단 배지 → 통합판정 아이콘 필터
   // S103-fix7 Phase3-A-2: "대기" 값 폐지 (→ "회피"로 통합, 이미 avoid 매핑됨)
@@ -490,6 +490,10 @@ function clearSearchResults(){
   updateResultBadge();
 }
 
+// [S1983] 검색 시각 글 — 오늘 검색이면 시 · 분 · 초(종전 그대로) · 다른 날이면 앞에 'YY.MM.DD '(저장해 둔 옛 목록을 오늘 것으로 읽지 않게 · 기기 시각 기준)
+function _sxScanTimeStr(d){ if(!d || isNaN(d)) return ''; const t = fmtTime(d), n = new Date();   // [S1983]
+  if(d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()) return t;   // [S1983]
+  return String(d.getFullYear()).slice(2) + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0') + ' ' + t; }   // [S1983]
 function saveSearchResults(){
   try{
     // [FIX-svVerdict] 결과탭 5단 배지/색깔원 아이콘/차트마커 보존을 위해 _svVerdict, _scanResult, _btState, _scoreMomentum 필드 추가 저장
@@ -960,6 +964,20 @@ async function runAnalysis(stock){
             if(_dL1970 && _dL1970.close > 0 && _dL1970.volume > 0){ const _sv1970 = stock.volume || 0;
               if(_sv1970 === 0 || (_sv1970 > 0 && _dL1970.volume / _sv1970 > 10)){ stock.volume = _dL1970.volume; stock.tradeAmount = (_dL1970.close * _dL1970.volume) / 1000000; } }
           }catch(_e1970p){}
+        }
+        // [S1983] 코인 · 해외도 현재가 보강 — 위 KR 두 보강과 같은 규칙(마지막 일봉 종가와 0.1% 넘게 다르면 덮어씀 · 등락률 = 전 일봉 종가 기준) · 일봉이면 받은 봉 · 그 밖 TF 는 일봉 열을 따로(해외 연휴 · 주말이 껴도 두 봉 넘게)
+        //   〔왜〕 저장해 둔 옛 검색 목록을 열면 코인 · 해외 머리 가격 · 적정주가 % · 목표가 % 가 그 목록을 만든 날 값 그대로였다(실기기 2026-12-06 · NVDA $218.29 ▼0.03% = 2026-09-11 종가 · BTC 105,155,000원 ↔ 증권앱 138.81 · 59,889,000) — 위 보강이 KR 에서만 돌아서
+        if((currentMarket === 'coin' || currentMarket === 'us') && Array.isArray(candles) && candles.length > 0){
+          try{
+            let _dR1983 = (_analTF === 'day') ? candles : await fetchCandles(stock.code, 10, 'day');   // [S1983]
+            if(Array.isArray(_dR1983) && typeof _sxIsValidCandle === 'function') _dR1983 = _dR1983.filter(_sxIsValidCandle);   // [S1983]
+            const _dL1983 = (Array.isArray(_dR1983) && _dR1983.length) ? _dR1983[_dR1983.length - 1] : null;   // [S1983]
+            if(_dL1983 && _dL1983.close > 0 && (!(stock.price > 0) || Math.abs(stock.price - _dL1983.close) / _dL1983.close > 0.001)){   // [S1983]
+              stock.price = _dL1983.close;   // [S1983]
+              const _dP1983 = (_dR1983.length >= 2) ? _dR1983[_dR1983.length - 2] : null;   // [S1983]
+              if(_dP1983 && _dP1983.close > 0) stock.changeRate = ((_dL1983.close - _dP1983.close) / _dP1983.close) * 100;   // [S1983]
+            }
+          }catch(_e1983p){}   // [S1983] 못 받으면 목록 값 그대로(종전)
         }
         // S49: 직접검색 시 price 보강
         if(stock.price===0 && indicators._advanced){
@@ -16650,11 +16668,12 @@ function _psHtml(){
       ['기록 '+l.n+'건 · 채점 '+l.sc+'건', l.sc?('모델 맞힘 '+l.h+'/'+l.sc+' · 나이브 '+l.nh+'/'+l.sc+(l.hn?(' · 내가 찍은 '+l.hn+'건 중 맞힘 '+l.hh):'')+(l.pend?(' · 채점 전 '+l.pend+'건'):'')):('채점 전 '+l.pend+'건(지평 도달 뒤 채점)')])));
     R.led=(row('led', null, '🗂', '예측 원장', '이 종목 기록', chip(0, t[0]), t[1], badge('own', '원장 · 표본 밖 기록')+_psCalHtml(V.cal)/* [S1933] 📏 원장 보정표 */)); }
   const M=_PS.meta||{}, dTxt=String(M.d||'').replace(/^(\d{4})-?(\d{2})-?(\d{2}).*/, '$2/$3');
-  const head='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><span style="font-size:13px;font-weight:800;color:var(--text)">🔮 예측 모아보기</span><span style="font-size:9.5px;color:'+T3+'">읽기 도움 · 판정 아님'+(M.tfl?(' · '+M.tfl):'')+(dTxt?(' · '+dTxt+' 기준'):'')+'</span></div>';
-  const strip='<div data-ps-count="'+cnt.up+'/'+cnt.dn+'/'+cnt.no+'" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:2px 0 4px">'+chip(1, '▲ 오름 쪽 '+cnt.up)+chip(-1, '▼ 내림 쪽 '+cnt.dn)+chip(0, '— 쪽 없음 '+cnt.no)+'</div>'
+  const op=_sxFoldOp('ps'), head='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">'+_sxFoldC(op)+'<span style="font-size:13px;font-weight:800;color:var(--text)">🔮 예측 모아보기</span><span style="font-size:9.5px;color:'+T3+'">읽기 도움 · 판정 아님'+(M.tfl?(' · '+M.tfl):'')+(dTxt?(' · '+dTxt+' 기준'):'')+'</span></div>';   // [S1984] ▶(🧮 와 같은 꼴)
+  const strip='<div data-ps-count="'+cnt.up+'/'+cnt.dn+'/'+cnt.no+'" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:2px 0 4px">'+chip(1, '▲ 오름 쪽 '+cnt.up)+chip(-1, '▼ 내림 쪽 '+cnt.dn)+chip(0, '— 쪽 없음 '+cnt.no)+_sxFoldT(op)+'</div>';   // [S1984] 쪽 셈 알약 · 펼치기는 접힌 머리에
+  const why=''
     +'<div style="font-size:8.5px;color:'+T3+';line-height:1.5;margin-bottom:4px">셈 = 🎚️ 기울기 · 🧪 캔들 전이 · 🔮 크로스 예측(쪽을 말하고 잰 결과 · 앞 기록에 \'방향 없음\'이 없는 줄) · 세기만 함 · 합쳐서 맞히는지는 <b>안 잰 값</b>(실험도구 주제 \'복합예측이 방향을 맞히는가\')</div>';
   const foot='<div style="border-top:1px solid var(--border);margin-top:4px;padding-top:6px;font-size:8.5px;color:'+T3+';line-height:1.6">줄을 누르면 그 카드로(학습검증 🔮 예측 실험도구 · 단일검증 단기 매매 카드 · 🔭 분포 보드) · 값은 그 카드가 그린 값 그대로 · 줄마다 보는 거리(다음 봉 · 몇 봉 안 · 몇 봉 뒤)가 다름</div>';
-  return '<div class="anal-header-card" id="sxPredSum" data-ps-key="'+String(_PS.key||'').replace(/"/g, '&quot;')+'" style="margin-top:10px;text-align:left">'+head+strip+['ms','cp','ct','mx','xp','ttm','fib','bp' /* [S1939] */,'led'].map(k=>R[k]||'').join('')+foot+'</div>';
+  return '<div class="anal-header-card" id="sxPredSum" data-ps-key="'+String(_PS.key||'').replace(/"/g, '&quot;')+'" style="margin-top:10px;text-align:left">'+_sxFold('ps', head+strip, why+['ms','cp','ct','mx','xp','ttm','fib','bp' /* [S1939] */,'led'].map(k=>R[k]||'').join('')+foot)+'</div>';   // [S1984] 기본 접기(사용자 2026-12-06 10:27) — 머리 · 쪽 셈 알약만 보임 · 누르면 펼침(세션 동안 기억)
 }
 function _buildPredSumCard(stock, indicators){ try{
   if(_PS.key===null || _PS.key!==_psKey(stock)) return '';
@@ -17301,6 +17320,8 @@ function _pcCalc(mk, v){ const en=v.en, sl=v.sl, tg=v.tg;   // [S1955] → { why
   return { why:'', M, d, t, tgBad:(tg===tg) && !tOk, rr0:tOk?t/d:NaN, be0:tOk?d/(d+t):NaN, be:(tOk && M.gn>0)?M.ls/(M.ls+M.gn):NaN, beNo:tOk && !(M.gn>0) }; }   // [S1955]
 function _pcRkTxt(mk, v){ return '% · 한 번에 '+_sxRrFa(mk, v.acct*v.risk/100)+'까지'; }   // [S1955]
 function _pcRel(x, en){ return (x===x && x>0 && en>0)?_sxRrPc(x, en):''; }   // [S1955] 진입가 대비 %(💼 와 같은 글꼴)
+function _pcSumTxt(v){ const f=x=>(x===x && x>0)?_turtleFmt(x):'', s=f(v.sl), t=f(v.tg);   // [S1984] 접힌 머리 한 줄 — 손절 · 목표(진입가 대비 %) · 없으면 넣으라는 말
+  return (s||t)?(['진입 '+f(v.en)].concat(s?['손절 '+s+' '+_pcRel(v.sl, v.en)]:[], t?['목표 '+t+' '+_pcRel(v.tg, v.en)]:[]).join(' · ')):'펼쳐서 손절가 · 목표가를 넣으면 수량을 셈'; }   // [S1984]
 function _pcOutHtml(cx, v){ const mk=cx.mk, C=_pcCalc(mk, v), T2='var(--text2)', T3='var(--text3)', UP='var(--sxc-up,#dc2626)', DN='var(--sxc-dn,#2563eb)', fa=x=>_sxRrFa(mk, x);   // [S1955] 셈 칸(손익 색 = 🧭 · 📐 테마 색 S1950)
   const pa=x=>((x<0)?'−':((x>0)?'+':''))+Math.abs(x).toFixed(Math.abs(x)<10?2:1)+'%', pp=x=>Math.abs(x).toFixed(Math.abs(x)<10?2:1)+'%';   // [S1955]
   const row=(k, val, sub, dk)=>'<div data-pc-row="'+dk+'" style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 0"><span style="font-size:10.5px;color:'+T2+';white-space:nowrap">'+k+'</span><span style="text-align:right;font-size:12px;font-weight:700;color:var(--text)">'+val+(sub?('<br><span style="font-size:9.5px;font-weight:400;color:'+T3+'">'+sub+'</span>'):'')+'</span></div>';   // [S1955]
@@ -17350,18 +17371,21 @@ function _pcCardHtml(cx){ const mk=cx.mk, v=_pcVals(cx), T2='var(--text2)', T3='
   const fv=x=>(x===x && x>0)?_turtleFmt(x):'', av=(mk==='us')?(+v.acct.toFixed(2)).toLocaleString(undefined, { maximumFractionDigits:2 }):Math.round(v.acct).toLocaleString();   // [S1955]
   const inp=(k, val, w)=>'<input data-pc="'+k+'" type="text" inputmode="decimal" autocomplete="off" value="'+val+'" oninput="_pcIn(this)" style="width:'+w+'px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);font-size:12px;font-weight:700;text-align:right">';   // [S1955]
   const line=(lb, body, tail, tid)=>'<div style="display:flex;align-items:center;gap:6px;padding:3px 0"><span style="flex:0 0 58px;font-size:10.5px;color:'+T2+'">'+lb+'</span>'+body+'<span'+(tid?(' id="'+tid+'"'):'')+' style="font-size:10px;color:'+T3+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+tail+'</span></div>';   // [S1955]
-  let h='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><span style="font-size:13px;font-weight:800;color:var(--text)">🧮 포지션 계산</span><span style="font-size:9.5px;color:'+T3+'">계산만 · 판정 아님 · 매수(현물)만</span></div>';   // [S1955]
+  const op=_sxFoldOp('pc'), hd='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">'+_sxFoldC(op)+'<span style="font-size:13px;font-weight:800;color:var(--text)">🧮 포지션 계산</span><span style="font-size:9.5px;color:'+T3+'">계산만 · 판정 아님 · 매수(현물)만</span>'+_sxFoldT(op)+'</div>'   // [S1984] 기본 접기 — 머리 + 손절 · 목표 한 줄
+    +'<div id="sxPcSum" style="font-size:10px;color:'+T2+';margin:0 0 2px 15px">'+_pcSumTxt(v)+'</div>';   // [S1984]
+  let h='';   // [S1984] 칸들은 펼친 몸으로
   h+=line('계좌 금액', inp('a', av, 112), U)+line('위험', inp('r', String(v.risk), 44), _pcRkTxt(mk, v), 'sxPcRk');   // [S1955]
   h+=line('진입가', inp('e', fv(v.en), 96), '<span data-pc-cur="1" onclick="_pcCur()" style="color:var(--text2);font-weight:700;border:1px solid var(--border);border-radius:999px;padding:1px 7px;cursor:pointer;white-space:nowrap">↺ 현재가</span>');   // [S1955]
   h+=line('손절가', inp('s', fv(v.sl), 96), _pcRel(v.sl, v.en), 'sxPcSp')+_pcNzBox(cx, v)+line('목표가', inp('t', fv(v.tg), 96), _pcRel(v.tg, v.en), 'sxPcTp');   // [S1955] · [S1961] 〰️ 보통 흔들림 상자(손절가 줄 바로 뒤)
   h+=line('비용(왕복)', inp('f', String(v.fee), 44), '% · 기본 '+_sxFeeDef(mk));   // [S1955]
   h+='<div id="sxPcOut" style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border)">'+_pcOutHtml(cx, v)+'</div>';   // [S1955]
   h+='<div style="margin-top:6px;font-size:8.5px;color:'+T3+';line-height:1.5">읽기 도움 · 판정 아님 · 수량 = 계좌 × 위험 % ÷ 한 '+un+' 손실(비용 포함) · 계좌 전액이 상한 · '+((mk==='coin')?'소수 넷째 자리':'1주 단위')+'로 내림 · 비용 = 왕복 % 를 매수 · 매도에 반씩(기본 KR 0.2 · US · 코인 0.1 — 🧪 전략조합 프리셋은 3시장 0.2 · 다르면 칸에서 고쳐요) · 갭이 나면 손절가보다 더 밀릴 수 있어요<br>계좌 · 위험 % 는 단기매매 💼 줄과 같은 값(한쪽에서 바꾸면 같이 바뀜) · 진입 · 손절 · 목표 · 비용은 이 카드 칸(진입 · 손절 · 목표는 종목마다) · 이 기기에만 저장 · 단기매매 칩 값과 따로<br>식 참고: TradingView 위험 계산기 류(LunqFX · ActiveQuants · Anonycryptous · odnac) — 코드는 옮기지 않음</div>';   // [S1955]
-  return '<div class="anal-header-card" id="sxPcCard" data-mk="'+mk+'" style="margin-top:10px;text-align:left">'+h+'</div>'; }   // [S1955]
+  return '<div class="anal-header-card" id="sxPcCard" data-mk="'+mk+'" style="margin-top:10px;text-align:left">'+_sxFold('pc', hd, '<div style="margin-top:4px">'+h+'</div>')+'</div>'; }   // [S1955] · [S1984] 기본 접기(사용자 2026-12-06 10:27 · 세션 동안 기억)
 function _pcPaint(){ try{ const cx=window._sxPcCtx, c=document.getElementById('sxPcCard'); if(!cx || !c) return; const v=_pcVals(cx);   // [S1955] 저장값으로 다시 셈 — 칸 글은 안 건드림(쓰는 중 커서 그대로)
   const o=document.getElementById('sxPcOut'); if(o) o.innerHTML=_pcOutHtml(cx, v); const rk=document.getElementById('sxPcRk'); if(rk) rk.textContent=_pcRkTxt(cx.mk, v);   // [S1955]
   const nz=document.getElementById('sxPcNz'); if(nz) nz.innerHTML=_pcNzHtml(cx, v);   // [S1961] 〰️ 상자도 다시 그림(진입 · 손절 칸 · 보유 칩)
-  const sp=document.getElementById('sxPcSp'); if(sp) sp.textContent=_pcRel(v.sl, v.en); const tp=document.getElementById('sxPcTp'); if(tp) tp.textContent=_pcRel(v.tg, v.en); }catch(_){} }   // [S1955]
+  const sp=document.getElementById('sxPcSp'); if(sp) sp.textContent=_pcRel(v.sl, v.en); const tp=document.getElementById('sxPcTp'); if(tp) tp.textContent=_pcRel(v.tg, v.en);   // [S1955]
+  const sm=document.getElementById('sxPcSum'); if(sm) sm.textContent=_pcSumTxt(v); }catch(_){} }   // [S1984] 접힌 머리 한 줄도
 function _pcIn(el){ try{ const cx=window._sxPcCtx; if(!cx || !el) return; const k=el.getAttribute('data-pc'), raw=el.value, mk=cx.mk;   // [S1955] 칸을 고칠 때마다 저장 → 셈 칸 · 곁 글만 다시 그림
   if(k==='a' || k==='r'){ const Q=_sxRrLoad(mk); _sxRrPutAR(Q, k, raw); try{ localStorage.setItem('SX_RRQ_'+mk, JSON.stringify(Q)); }catch(_){} }   // [S1955] 💼 와 같은 저장 · 같은 함수
   else if(k==='f'){ const O=_pcLoad(mk), x=parseFloat(String(raw).replace(/[^0-9.]/g, '')); if(isFinite(x) && x>=0 && x<=5 && x!==_sxFeeDef(mk)) O.f=x; else delete O.f; _pcSave(mk, O); }   // [S1955] 기본 = 키 지움
@@ -28131,7 +28155,7 @@ function renderAnalysisResult(stock, scores, indicators, qs, analTime, sectorItp
   const body = document.getElementById('analBody');
   const gradeColor = {A:'grade-A',B:'grade-B',C:'grade-C',D:'grade-D',F:'grade-F'};
   const analTimeStr = analTime ? fmtTime(analTime) : '';
-  const scanTimeStr = _lastScanTime ? fmtTime(_lastScanTime) : '';
+  const scanTimeStr = _lastScanTime ? _sxScanTimeStr(_lastScanTime) : '';   // [S1983] 오늘이 아니면 날짜도
 
   // quickScore 종합 판정 — S48: qsHTML 제거, body.innerHTML에서 직접 렌더링
   // (레짐카드를 종목명카드 아래로 이동)
