@@ -746,7 +746,11 @@ function _rsAlignDated(rows, idx){
   return lx < 0 ? null : { s: s.slice(0, lx + 1), i: i.slice(0, lx + 1), lx: lx, n: s.length };
 }
 
+// [S1996] 늦은 분석 멈춤 — 분석이 겹치면(종목을 열고 곧 TF 칩 · 다른 종목) 새로 시작한 분석만 끝까지 감 · 앞 분석은 다음 기다림(await) 바로 뒤에서 그림 · BT 기록 · TF 캐시 저장 없이 멈춤(사용자 2026-12-09 16:05 '그렇게해줘' · offline/s1996)
+//   옛: 일봉 분석이 기다리는 사이 60분 칩을 누르면 그 일봉 분석이 60분 분석 뒤에 끝나 60분 칩 아래 일봉 화면을 덮어씀(그 사이 🔄 전환 주의 · 🗂 원장 칸도 섞임) · 번호는 이 파일 안 전역 하나
+var _sxAnSeq = 0;
 async function runAnalysis(stock){
+ const _anSeq = ++_sxAnSeq, _anStale = () => _anSeq !== _sxAnSeq;   // [S1996] 이 분석의 번호 · 더 새 분석이 시작됐는지
  try{ // S63: 전체 try-catch — 에러 시 무한로딩 방지
   // [S343] 분석탭 진입 시 "분석신호 검토" 기본 펼침 — 사용자 첫 진입에만 적용 (의도 보존)
   //   배경: 이전엔 S119/S218 자동 실행이 _engineVerifyOpen=true로 엔진판단 검증 카드를 펼쳐서
@@ -783,6 +787,7 @@ async function runAnalysis(stock){
     if (typeof fetchFinancialData === 'function') {
       try {
         const fin = await fetchFinancialData(stock.code, stock.market || 'kr');
+        if(_anStale()) return;   // [S1996] 더 새 분석이 시작됐으면 여기서 멈춤
         if (fin) stock._financial = fin;
       } catch (_) { /* 재무 fetch 실패해도 분석은 계속 진행 */ }
     }
@@ -793,6 +798,7 @@ async function runAnalysis(stock){
   //   실패해도 분석은 계속 진행 (valuationJudge가 자체 폴백 보유)
   if (currentMarket === 'kr' && typeof fetchKosisMarketPer === 'function') {
     try { await fetchKosisMarketPer(); } catch(_) {}
+    if(_anStale()) return;   // [S1996] 더 새 분석이 시작됐으면 여기서 멈춤
   }
   // [S268] US 종목 보강 — 사용자가 본 첫 화면(분석탭) 시총/현재가/거래량 모두 0 문제 해결
   //   배경: sxSelectStock 직접 진입 시 stock = {price:0, changeRate:0, volume:0, marketCap:0, ...}
@@ -806,6 +812,7 @@ async function runAnalysis(stock){
       if (typeof fetchFinancialData === 'function') {
         try {
           const fin = await fetchFinancialData(stock.code, 'us');
+          if(_anStale()) return;   // [S1996] 더 새 분석이 시작됐으면 여기서 멈춤
           if (fin) stock._financial = fin;
         } catch (_) { /* 실패해도 분석 계속 */ }
       }
@@ -885,6 +892,7 @@ async function runAnalysis(stock){
           console.log(`[S342] 캔들 캐시 만료(${Math.round(_candleAge/1000)}s) → 재fetch (가격 갱신)`);
         }
         candles = await fetchCandles(stock.code, _analCount, _analTF);
+        if(_anStale()) return;   // [S1996] 더 새 분석이 시작됐으면 여기서 멈춤
         // [S342] 항상 timestamp 갱신 — 캐시 hit/miss 무관하게 fetch 직후엔 신선
         if(candles && candles.length > 0){
           stock._lastAnalCandles = candles;
@@ -901,6 +909,7 @@ async function runAnalysis(stock){
           try {
             const _mkt = (typeof currentMarket !== 'undefined') ? currentMarket : 'kr';
             const _idxRows = await _fetchIndexCloses(_mkt, stock);   /* [S1901] 날짜가 붙은 지수 봉 */
+            if(_anStale()) return;   // [S1996] 더 새 분석이 시작됐으면 여기서 멈춤
             const _al = (_idxRows && _idxRows.length && indicators) ? _rsAlignDated(candles, _idxRows) : null;   /* [S1901] 같은 날짜끼리 · 둘 다 있는 마지막 날까지 */
             if(_al){
               indicators.rs = (typeof SXE !== 'undefined' && SXE.calcRS) ? SXE.calcRS(_al.s, _al.i) : null;
@@ -954,6 +963,7 @@ async function runAnalysis(stock){
         if(currentMarket === 'kr' && _analTF !== 'day'){
           try{
             let _dR1970 = await fetchCandles(stock.code, 5, 'day');
+            if(_anStale()) return;   // [S1996] 더 새 분석이 시작됐으면 여기서 멈춤
             if(Array.isArray(_dR1970) && typeof _sxIsValidCandle === 'function') _dR1970 = _dR1970.filter(_sxIsValidCandle);
             const _dL1970 = (Array.isArray(_dR1970) && _dR1970.length) ? _dR1970[_dR1970.length - 1] : null;
             if(_dL1970 && _dL1970.close > 0 && (!(stock.price > 0) || Math.abs(stock.price - _dL1970.close) / _dL1970.close > 0.001)){
@@ -970,6 +980,7 @@ async function runAnalysis(stock){
         if((currentMarket === 'coin' || currentMarket === 'us') && Array.isArray(candles) && candles.length > 0){
           try{
             let _dR1983 = (_analTF === 'day') ? candles : await fetchCandles(stock.code, 10, 'day');   // [S1983]
+            if(_anStale()) return;   // [S1996] 더 새 분석이 시작됐으면 여기서 멈춤
             if(Array.isArray(_dR1983) && typeof _sxIsValidCandle === 'function') _dR1983 = _dR1983.filter(_sxIsValidCandle);   // [S1983]
             const _dL1983 = (Array.isArray(_dR1983) && _dR1983.length) ? _dR1983[_dR1983.length - 1] : null;   // [S1983]
             if(_dL1983 && _dL1983.close > 0 && (!(stock.price > 0) || Math.abs(stock.price - _dL1983.close) / _dL1983.close > 0.001)){   // [S1983]
@@ -1174,6 +1185,7 @@ async function runAnalysis(stock){
       //   기존: 내장은 엔진 기본 3원 고정이라 토글 실험 시 수동과 결과 분열 위험.
       const _iOpts = (typeof btGetOptsPage === 'function') ? btGetOptsPage() : ((typeof btGetOpts === 'function') ? btGetOpts() : {});   // [S1641] 종목 페이지 = 시즌2 동기화
       const btR = (typeof btRunPage === 'function') ? await btRunPage(rawRows, _analTF, _btParams, Object.assign({ applyRegimeAdjust: true }, _iOpts)) : SXE.runBtEngine(rawRows, _analTF, _btParams, Object.assign({ applyRegimeAdjust: true }, _iOpts));   // [S1641]
+      if(_anStale()) return;   // [S1996] 더 새 분석이 시작됐으면 여기서 멈춤
       if(btR && !btR.error){
         try{ btR._regimeBuckets = (typeof _btRegimeBreakdown==='function')?_btRegimeBreakdown(rawRows, btR.trades):null; }catch(_rg){} // [S546] 레짐 버킷 (재진입 유지)
         _analBtResult = btR;
@@ -10405,6 +10417,8 @@ var _ctKnnHitCache = {};
 // [S656] 캔들전이 LR(로지스틱 회귀) 보조 점수 캐시 — kNN 캐시와 동일 키 패턴(종목+TF+최신봉+rows길이)
 var _ctLrCache = {};
 // [S661] 레짐 전환확률(regimeFlip) 캐시 — 종목+TF+rows길이 키
+// [S1996] 봉 꼬리표 — 봉 수 · 첫 봉 날 · 마지막 봉 날 · 마지막 종가 · 🔄 전환 주의 기억 열쇠(종목 | TF | 꼬리표)에 씀(옛 열쇠 = 봉 수만: 일봉 600 · 60분 600 이 겹치고 새 봉이 들어와도 600 이면 옛 값을 다시 씀 · 사용자 2026-12-09 16:05 '그렇게해줘')
+function _rfRowSig(rows){ const n = (rows && rows.length) || 0; if(!n) return '0'; const a = rows[0] || {}, z = rows[n - 1] || {}, c = (z.close != null) ? z.close : ((z.c != null) ? z.c : ''); return n + '|' + (a.date || '') + '|' + (z.date || '') + '|' + c; }   // [S1996]
 var _regimeLrCache = {};
 var _regimeLrPending = {};
 function _regimeLrRequestAsync(rows, key, onReady){
@@ -12566,7 +12580,7 @@ function _predEnsure(rec){
     window._sxPredCache[k] = 'busy';
     SXLedger.get(k).then(function(found){
       if(found){ window._sxPredCache[k]=found; _dbRerenderCard(); return; }
-      return SXLedger.put(rec).then(function(saved){ window._sxPredCache[k]=saved; _dbRerenderCard(); });
+      return SXLedger.put(rec).then(function(saved){ window._sxPredCache[k]=saved; _dbRerenderCard(); try{ if(typeof _psLedgerRe==='function') _psLedgerRe(rec); }catch(_eRe){} });   // [S1996] 새 기록을 다 쓴 뒤 🔮 🗂 다시 세기
     }).catch(function(e){
       window._sxPredCache[k]='none';
       try{ console.warn('[S1136] 원장 기록 실패', k, e && e.message); }catch(_){}
@@ -16587,7 +16601,7 @@ function _trdCardHtml(cx){ try{ const rows=cx.rows, n=(rows&&rows.length)||0, T2
 //   세는 줄 = 쪽을 말하고 잰 결과 · 앞 기록에 '방향 없음'이 없는 줄(🎚️ 기울기 · 🧪 캔들 전이 · 🔮 크로스 예측) · 합쳐서 맞히는지는 안 잰 값(실험도구 주제).
 var _PS = { key:null, v:{}, meta:null };
 function _psKey(stock){ const tf=(typeof _analTF!=='undefined'&&_analTF)?_analTF:'day'; return String((stock&&(stock.code||stock.name))||'')+'|'+tf; }
-function _psBegin(stock){ _PS.key=_psKey(stock); _PS.v={}; _PS.meta=null; _psLedger(stock); }
+function _psBegin(stock){ _PS.key=_psKey(stock); _PS.stk=stock; _PS.v={}; _PS.meta=null; _psLedger(stock); }   // [S1996] 지금 종목을 쥠(🗂 다시 세기)
 function _psPut(stock, k, val){ if(_PS.key===null || _PS.key!==_psKey(stock)) return; _PS.v[k]=val; _psPaint(); }
 function _psPaint(){ try{ const el=(typeof document!=='undefined')?document.getElementById('sxPredSum'):null; if(el && el.getAttribute('data-ps-key')===_PS.key) el.outerHTML=_psHtml(); }catch(_e){} }
 function _psGo(tab, id){ try{ if(typeof switchAnalTab==='function') switchAnalTab(tab); setTimeout(function(){ try{ const e=document.getElementById(id); if(e&&e.scrollIntoView) e.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(_e1){} }, 80); }catch(_e){} }
@@ -16613,6 +16627,9 @@ function _psLedger(stock){ try{
     .catch(function(){ _psPut(stock, 'led', { err:1 }); });
   try{ SXLedger.list({}).then(function(all){ _psPut(stock, 'cal', _psCal(all)); }).catch(function(){ _psPut(stock, 'cal', { err:1 }); }); }catch(_eC){ _PS.v.cal={ err:1 }; }   /* [S1933] 📏 원장 보정표 — 원장 전체 */
 }catch(_e){ _PS.v.led={ err:1 }; } }
+// [S1996] 🗂 원장 다시 세기 — 분포 보드가 원장에 새 기록을 다 쓴 뒤(_predEnsure 저장 끝) 그 기록이 지금 🔮 종목 것이면 '이 종목 기록 N건'을 다시 셈(60ms 안 여러 건은 한 번 · 사용자 2026-12-09 16:05 '그렇게해줘')
+//   옛: 🔮 이 처음 그릴 때 한 번만 세어, 새 기록이 그 뒤에 들어가면 다음 다시 그림이 올 때까지 앞 건수가 남음(다시 그림이 기록보다 먼저면 그대로)
+function _psLedgerRe(rec){ try{ const s=_PS.stk; if(!s || !rec || String(rec.code||'')!==String(s.code||'') || _PS.key!==_psKey(s) || _PS.reT) return; _PS.reT=setTimeout(function(){ _PS.reT=0; try{ if(_PS.stk===s && _PS.key===_psKey(s)) _psLedger(s); }catch(_e1){} }, 60); }catch(_e){} }   // [S1996]
 // [S1939] 🔮 ↕️ 전고 · 전저 줄 — Breakout Probability (Expo) © Zeiierman · CC BY-NC-SA 4.0 의 '전봉 색으로 나눈 다음 봉 전고 · 전저 건드림 비율'(0 · 1% 단계) · 사용자 2026-11-18 22:44 '1, 2번은 넣자' · 22:59 '제안대로 해줘' · PREREG_S1939_four.md §C
 //   잰 결과 offline/bprob(2026-11-18 · 일봉 9판): 색 나눈 비율이 기본 비율보다 9/9 판 잘 맞힘 · 원본 화면 % 도 3%p 안 · 그러나 무작위 걸음에서도 같은 크기(봉 모양 효과) — 방향 · 수익 아님 · 셈(▲▼)에 안 넣음 · 누를 카드 없음
 //   값 = 이 종목 봉 1 … 마지막 봉까지 센 몫(마지막 봉 = 오늘 · 다음 봉을 말함) · 간격 = 0.01 × 전봉 종가(잴 때 fix 사건과 같은 식) · 십자 봉이면 색 없이 기본 비율만 · 그 색 20번 미만이면 표본 부족
@@ -29174,7 +29191,7 @@ function renderAnalysisResult(stock, scores, indicators, qs, analTime, sectorItp
       let _regimeFlipHtml = '';
       if(regime){
         const _rfRows = (indicators&&indicators._advanced&&indicators._advanced.rows) || null;
-        const _rfKey = ((stock&&(stock.code||stock.name))||'') + '|' + (_analTF||'') + '|' + (_rfRows?_rfRows.length:0);
+        const _rfKey = ((stock&&(stock.code||stock.name))||'') + '|' + (_analTF||'') + '|' + _rfRowSig(_rfRows);   // [S1996] 봉 꼬리표(옛: 봉 수만)
         const _rfId = '_rf_' + Math.random().toString(36).slice(2,9);
         if(_rfRows){
           const _rfReq = _regimeLrRequestAsync(_rfRows, _rfKey, function(res){
