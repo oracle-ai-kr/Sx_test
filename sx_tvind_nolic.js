@@ -5,6 +5,9 @@
 //     ② UT Bot Alerts — 작성자 표기 없음 · 라이선스 표기 없음 · "UT Bot Alerts.txt"
 //     ③ [S1866] WaveTrend Oscillator [Krypt] — 작성자 Krypt · 라이선스 표기 없음 · "WaveTrend Oscillator.txt"(파인 v3)
 //     ④ [S1866] CM_Williams_Vix_Fix — 작성자 ChrisMoody · 라이선스 표기 없음 · "CM_Williams_Vix_Fix.txt"
+//     ⑤ [S1999] 🕯️ 하이킨아시 · ⑥ 🧱 렌코(ATR) 계단 · 이중 필터 — 사용자 생각을 구글 AI 가 짠 파인 코드 여섯(사용자 2026-12-11 09:03 · 13:50 · 라이선스 표기 없음)
+//        [S1999] 원본 = offline/tvchart/"올인원_하이킨아시_렌코_현재가_괴리_통합_지표.txt"(4cbfaf8b7208 · 셈 원본) · 같은 곳 다섯: 하이킨아시_렌코_현재가_라인 · 현재가-하이킨아시_괴리_오실레이터 · 실제_주가_vs_하이킨아시_괴리_오버레이 · Heikin-Ashi_Trend_Bar · Heikin-Ashi_Overlay
+//        [S1999] 옮긴 것 = 하이킨아시 캔들 · 꼬리 없는 강한 봉 색 차례 · 렌코(ATR) 계단 · 이중 필터(렌코 전환 + HA 같은 방향) — 현재가 vs HA 괴리 셋은 뺌(사용자 09:08) · 원본과 같은 값 = PineTS 검산(offline/s1999/check)
 //   봉마다 파인 그대로 계산한다(전체 봉 · 그 봉까지 자료만). 앱이 더한 설정은 이름에 '앱' 을 단다.
 (function(){
 'use strict';
@@ -211,5 +214,71 @@ TV.reg({
     G.axisText(ctx, hi.toFixed(1), '0');
     const li = G.e - 1; if (fin(R.wvf[li])) { ctx.font = 'bold 9px Outfit,sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = R.g[li] ? '#00a000' : '#6b7280'; ctx.fillText('WVF ' + R.wvf[li].toFixed(2) + (R.g[li] ? ' · 공포 극단(라임)' : ''), G.pad.l + 4, G.pad.t + 9); } }
 });
-if (typeof module !== 'undefined' && module.exports) module.exports = { sqzCalc, utCalc, trF, wtkCalc, wvfCalc };
+
+// ── ⑤ [S1999] 하이킨아시(Heikin-Ashi) — 사용자 생각을 구글 AI 가 짠 파인 코드(머리 ⑤ ⑥) ──
+//   [S1999] 원본: haClose = (o + h + l + c) / 4 · haOpen = na(haOpen[1]) ? (o + c) / 2 : (haOpen[1] + haClose[1]) / 2 · haHigh = max(h, haOpen, haClose) · haLow = min(l, haOpen, haClose)
+//   [S1999]       색 차례: 강한 양봉(haClose > haOpen and haLow == haOpen · 아래꼬리 없음) → 양봉(haClose ≥ haOpen) → 강한 음봉(haClose < haOpen and haHigh == haOpen · 위꼬리 없음) → 음봉
+//   [S1999] 앱: 색 = 앱 규칙(오름 빨강 · 내림 파랑 · 강한 봉 진하게 · 보통 봉 옅게) · 보기 셋(HA 캔들로 바꿔 보기 = 원래 봉 숨김 · 봉 색만 HA 로 · HA 캔들 겹쳐 보기) · st = 2 강한 양 · 1 양 · −2 강한 음 · −1 음
+function haCalc(rows) { const { n, O, H, L, C } = cols(rows), hO = new Float64Array(n), hH = new Float64Array(n), hL = new Float64Array(n), hC = new Float64Array(n), st = new Int8Array(n);   // [S1999]
+  for (let t = 0; t < n; t++) { hC[t] = (O[t] + H[t] + L[t] + C[t]) / 4; hO[t] = (t === 0 || !fin(hO[t - 1])) ? (O[t] + C[t]) / 2 : (hO[t - 1] + hC[t - 1]) / 2;   // [S1999]
+    hH[t] = Math.max(H[t], Math.max(hO[t], hC[t])); hL[t] = Math.min(L[t], Math.min(hO[t], hC[t]));   // [S1999]
+    st[t] = (hC[t] > hO[t] && hL[t] === hO[t]) ? 2 : (hC[t] >= hO[t] ? 1 : ((hC[t] < hO[t] && hH[t] === hO[t]) ? -2 : -1)); }   // [S1999] 원본 색 차례(같음은 양봉 쪽)
+  return { hO, hH, hL, hC, st }; }   // [S1999]
+const HA_UP = '#dc2626', HA_UPL = 'rgba(220,38,38,.45)', HA_DN = '#2563eb', HA_DNL = 'rgba(37,99,235,.45)';   // [S1999] 앱 규칙 — 오름 빨강 · 내림 파랑 · 옅음 = 꼬리 있는 보통 봉
+const haCol = s => s === 2 ? HA_UP : (s === 1 ? HA_UPL : (s === -2 ? HA_DN : HA_DNL));   // [S1999]
+TV.reg({   // [S1999]
+  id: 'hka', place: 'over', name: 'Heikin-Ashi', short: 'HA', kname: '🕯️ 하이킨아시', noMargin: true,   // [S1999] 글자(▲▼) 없는 지표 — 가격 칸 여백을 안 부름(S1866 약속 · 봉 색만 보기에서 원래 봉 자리 그대로)
+  author: '사용자(구글 AI 가 짬)', license: '라이선스 표기 없음', srcFile: '올인원_하이킨아시_렌코_현재가_괴리_통합_지표.txt', app: '사용자 생각을 구글 AI 가 짠 파인 코드(2026-12-11 · 라이선스 표기 없음) — 하이킨아시 셈 · 꼬리 없는 강한 봉 색 차례는 원본 그대로 · 색은 앱 규칙(오름 빨강 · 내림 파랑)',   // [S1999]
+  inputs: [ { k: 'mode', nm: '보기(앱)', o: '—', t: 'sel', d: 'ha', opts: ['ha', 'bc', 'ov'], optNm: { ha: 'HA 캔들로 바꿔 보기', bc: '봉 색만 HA 로', ov: 'HA 캔들 겹쳐 보기' }, app: true } ],   // [S1999]
+  legend: p => 'HA ' + ({ ha: '캔들', bc: '봉 색', ov: '겹침' })[p.mode],   // [S1999]
+  calc: rows => haCalc(rows),   // [S1999]
+  range(R, s, e, p, out) { if (p.mode === 'bc') return; for (let i = s; i < e; i++) { if (fin(R.hH[i])) out.push(R.hH[i]); if (fin(R.hL[i])) out.push(R.hL[i]); } },   // [S1999]
+  barColor(R, i, p) { return p.mode === 'ha' ? 'rgba(0,0,0,0)' : (p.mode === 'bc' ? haCol(R.st[i]) : null); },   // [S1999] ha = 원래 봉 숨김(투명) · bc = HA 색 · ov = 원래 색
+  draw(ctx, R, G, p) { if (p.mode === 'bc') return; const bw = Math.max(G.cw * 0.62, 2);   // [S1999]
+    ctx.save(); if (p.mode === 'ov') ctx.globalAlpha = 0.55;   // [S1999]
+    for (let i = G.s; i < G.e; i++) { if (!fin(R.hO[i]) || !fin(R.hC[i])) continue; const x = G.x(i), c = haCol(R.st[i]); ctx.strokeStyle = c; ctx.lineWidth = 0.8;   // [S1999]
+      ctx.beginPath(); ctx.moveTo(x, G.y(R.hH[i])); ctx.lineTo(x, G.y(R.hL[i])); ctx.stroke();   // [S1999]
+      const a = G.y(Math.max(R.hO[i], R.hC[i])), b = G.y(Math.min(R.hO[i], R.hC[i])); ctx.fillStyle = c; ctx.fillRect(x - bw / 2, a, bw, Math.max(b - a, 1)); }   // [S1999]
+    ctx.restore(); }   // [S1999]
+});   // [S1999]
+
+// ── ⑥ [S1999] 렌코(ATR) 계단 · 이중 필터 — 사용자 생각을 구글 AI 가 짠 파인 코드(머리 ⑤ ⑥) ──
+//   [S1999] 원본: boxSize = atr(atrLen)(봉마다 다시 셈) · 첫 봉 top = close · bot = close − boxSize(첫 봉 ATR 은 na → bot 도 na · 위 벽돌이 생길 때까지 아래 벽돌 없음 · 원본 버릇 그대로) · 방향 처음 1
+//   [S1999]       close ≥ top + box → 위로 floor((close − top) / box) 벽돌(top += k × box · bot = top − box · 방향 1) · close ≤ bot − box → 아래로 floor((bot − close) / box) 벽돌(bot −= k × box · top = bot + box · 방향 −1) · 아니면 그대로
+//   [S1999]       이중 필터 BUY = 렌코 방향이 −1 → 1 로 바뀐 봉이면서 그 봉 HA 양봉(haClose > haOpen) · SELL = 1 → −1 이면서 HA 음봉(원본 코드) — 원본 설명 글은 '꼬리 없는 강한 HA 봉'(앱 고르기로 둠)
+//   [S1999] 앱: 벽돌 크기 고르기(봉마다 ATR = 원본 · 마지막 ATR 고정 = 마지막 봉 ATR 로 지난 계단까지 다시 그림) · 이중 필터 고르기(원본 코드 · 설명 글 · 끔) · 같은 방향 벽돌 수(run · 읽기용) · BUY/SELL 글자 대신 ▲▼ · 색 = 앱 규칙
+//   [S1999] 원본과 다른 점(숨기지 않음): 벽돌 크기가 0 이하인 봉(14봉 내내 가격이 한 점 · 드묾)은 앱이 그 봉을 그대로 둠 — 원본은 0 나눗셈이 na 가 되어 다음 봉에 계단을 처음부터 다시 셈
+function renkoCalc(rows, p) { const { n, H, L, C } = cols(rows), A = T.atr(H, L, C, p.atrLen), ha = haCalc(rows), fixed = p.box === 'fix' ? A[n - 1] : NaN;   // [S1999]
+  const top = new Float64Array(n), bot = new Float64Array(n), dir = new Int8Array(n), run = new Int16Array(n), buy = new Uint8Array(n), sell = new Uint8Array(n), mk = new Int8Array(n);   // [S1999]
+  let tp = NaN, bt = NaN, d = 0, r = 0;   // [S1999]
+  for (let t = 0; t < n; t++) { const box = p.box === 'fix' ? fixed : A[t], c = C[t];   // [S1999]
+    if (!fin(tp)) { tp = c; bt = c - box; d = 1; r = 0; }   // [S1999] 첫 봉(원본 na(top))
+    else if (fin(box) && box > 0) {   // [S1999]
+      if (c >= tp + box) { const k = Math.floor((c - tp) / box); tp = tp + k * box; bt = tp - box; r = (d === 1) ? r + k : k; d = 1; mk[t] = 1; }   // [S1999]
+      else if (fin(bt) && c <= bt - box) { const k = Math.floor((bt - c) / box); bt = bt - k * box; tp = bt + box; r = (d === -1) ? r + k : k; d = -1; mk[t] = -1; } }   // [S1999]
+    top[t] = tp; bot[t] = bt; dir[t] = d; run[t] = r;   // [S1999]
+    if (t > 0 && p.sig !== 'off') { const up = p.sig === 'strong' ? ha.st[t] === 2 : ha.hC[t] > ha.hO[t], dn = p.sig === 'strong' ? ha.st[t] === -2 : ha.hC[t] < ha.hO[t];   // [S1999]
+      if (dir[t] === 1 && dir[t - 1] === -1 && up) buy[t] = 1; if (dir[t] === -1 && dir[t - 1] === 1 && dn) sell[t] = 1; } }   // [S1999]
+  return { top, bot, dir, run, buy, sell, mk, ha, A }; }   // [S1999]
+TV.reg({   // [S1999]
+  id: 'rnk', place: 'over', name: 'Renko (ATR) steps', short: 'Renko', kname: '🧱 렌코(ATR) 계단',   // [S1999]
+  author: '사용자(구글 AI 가 짬)', license: '라이선스 표기 없음', srcFile: '올인원_하이킨아시_렌코_현재가_괴리_통합_지표.txt', app: '사용자 생각을 구글 AI 가 짠 파인 코드(2026-12-11 · 라이선스 표기 없음) — 렌코 계단 · 이중 필터(렌코 전환 + HA 같은 방향) 식 그대로 · BUY/SELL 글자 대신 ▲▼(앱 규칙) · 색은 앱 규칙',   // [S1999]
+  inputs: [   // [S1999]
+    { k: 'atrLen', nm: 'ATR 기간', o: '렌코 ATR 변동성 기간 (기본: 14)', t: 'int', d: 14, min: 1, max: 200 },   // [S1999]
+    { k: 'box', nm: '벽돌 크기(앱)', o: '—', t: 'sel', d: 'bar', opts: ['bar', 'fix'], optNm: { bar: '봉마다 ATR(원본)', fix: '마지막 ATR 고정' }, app: true },   // [S1999]
+    { k: 'sig', nm: '이중 필터 ▲▼(앱)', o: 'showRenkoSig', t: 'sel', d: 'ha', opts: ['ha', 'strong', 'off'], optNm: { ha: 'HA 양봉 · 음봉(원본 코드)', strong: 'HA 꼬리 없는 강한 봉(원본 설명 글)', off: '끔' }, app: true }   // [S1999]
+  ],   // [S1999]
+  legend: p => 'Renko ATR ' + p.atrLen + (p.box === 'fix' ? ' 고정' : ''),   // [S1999]
+  calc: renkoCalc,   // [S1999]
+  range(R, s, e, p, out) { for (let i = s; i < e; i++) { if (fin(R.top[i])) out.push(R.top[i]); if (fin(R.bot[i])) out.push(R.bot[i]); } },   // [S1999]
+  draw(ctx, R, G, p) { ctx.save();   // [S1999] 띠(옅게) · 위 · 아래 계단 선 · ▲▼
+    for (let i = G.s; i < G.e; i++) { if (!fin(R.top[i]) || !fin(R.bot[i])) continue; const x0 = G.x(i) - G.cw / 2, x1 = G.x(i) + G.cw / 2, a = G.y(R.top[i]), b = G.y(R.bot[i]);   // [S1999]
+      ctx.fillStyle = R.dir[i] === 1 ? 'rgba(220,38,38,.10)' : 'rgba(37,99,235,.10)'; ctx.fillRect(x0, a, x1 - x0, b - a);   // [S1999]
+      ctx.strokeStyle = R.dir[i] === 1 ? 'rgba(220,38,38,.85)' : 'rgba(37,99,235,.85)'; ctx.lineWidth = 1.6;   // [S1999]
+      const pa = (i > G.s && fin(R.top[i - 1])) ? G.y(R.top[i - 1]) : a, pb = (i > G.s && fin(R.bot[i - 1])) ? G.y(R.bot[i - 1]) : b;   // [S1999]
+      ctx.beginPath(); ctx.moveTo(x0, pa); ctx.lineTo(x0, a); ctx.lineTo(x1, a); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x0, pb); ctx.lineTo(x0, b); ctx.lineTo(x1, b); ctx.stroke(); }   // [S1999]
+    ctx.restore();   // [S1999]
+    for (let i = G.s; i < G.e; i++) { if (R.buy[i]) G.label(i, '▲', HA_UP, false); if (R.sell[i]) G.label(i, '▼', HA_DN, true); } }   // [S1999]
+});   // [S1999]
+if (typeof module !== 'undefined' && module.exports) module.exports = { sqzCalc, utCalc, trF, wtkCalc, wvfCalc, haCalc, renkoCalc /* [S1999] */ };
 })();
