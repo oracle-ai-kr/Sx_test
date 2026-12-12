@@ -17653,6 +17653,94 @@ function _buildOptCard(stock, indicators){ try{ const mk=String((stock && (stock
   const code=String(stock.code).toUpperCase(), cx={ code, key:'us:'+code, closes:_optCloses(stock, indicators) }; window._sxOptCx=cx; if(window._sxOptOpen && window._sxOptOpen!==cx.key) window._sxOptOpen=null;   // [S1980]
   if(!(window._sxOptC && window._sxOptC[cx.key])) setTimeout(()=>{ _optLoad(cx); }, 0);   // [S1980] 처음 = 받는 중 → 받은 뒤 다시 그림 · 두 번째부터(TF 바꿈 등) 바로
   return '<div class="anal-header-card" id="sxOptCard" data-key="'+cx.key+'" style="margin-top:10px;text-align:left;word-break:keep-all">'+_optHtml(cx)+'</div>'; }catch(_e){ return ''; } }   // [S1980]
+// ════ [S2001] ⏳ 분석탭 국내 주식 옵션 카드(KR 만 · 워커 /krx/opt = KRX 주식옵션 일별매매정보 하루치 · 가장 가까운 살아 있는 월물 하나 · 시안 B = 네 칸 + 행사가별 미결제 막대 + 다른 만기 한 줄 + 옵션 지표 펼침 · 읽기 도움 · 판정 아님 · 성적 주장 없음) ════
+//   사용자 2026-12-12 01:22 '추천대로 b로 할게' · 01:25 '그렇게해줘'(자기 주식옵션이 있는 종목에만 · 현물 = 앱 일봉 기준일 종가 · 세션에 한 번 받기 · 기준일에 끝난 월물 건너뜀) — [S2001]
+//   KRX 주식옵션: 최종거래일 = 결제월 둘째 목요일 · 계약 = 10주(KRX Single Stock Options 상품명세 global.krx.co.kr) · 값 = 다음 날 기준가(NXTDD_BAS_PRC · 없으면 그날 종가) · 거래 없는 계약 IV 칸은 콜 · 풋마다 같은 값으로 채워져 와서 그날 거래된 계약만 씀 — [S2001]
+const _KROPT_RX=/^(.*?)\s+([CP])\s+(\d{6})\s+([\d,]+)\(\s*(\d+)\)\s*$/, _KROPT_ALIAS={ 'KT&G':'케이티앤지', '삼성에스디에스':'삼성SDS' };   // [S2001] 종목 이름(ISU_NM) 꼴 · 앱 이름 → KRX 이름(띄어쓰기 · 대소문자만 다른 것은 _krOptKey 로 맞춤 · 2026-12-10 유가 63 · 코스닥 3 에서 다른 이름은 이 둘)
+function _krOptKey(s){ return String(s==null?'':s).replace(/\s+/g, '').toUpperCase(); }   // [S2001]
+function _krOptNum(s){ return (s==='' || s==null || !isFinite(+s))?null:+s; }   // [S2001] KRX 빈 칸 = ''
+function _krOptThu2(ym){ const y=+ym.slice(0, 4), m=+ym.slice(4, 6)-1, wd=new Date(Date.UTC(y, m, 1)).getUTCDay(); return new Date(Date.UTC(y, m, 1+((4-wd+7)%7)+7)); }   // [S2001] 결제월 둘째 목요일(UTC 자정 = 그 날짜)
+function _krOptParse(rows){ const out=[]; for(const r of (rows||[])){ const m=_KROPT_RX.exec(String(r.ISU_NM||'')); const cp=(r.RGHT_TP_NM==='CALL')?'C':((r.RGHT_TP_NM==='PUT')?'P':null); if(!m || !cp || +m[5]!==10) continue;   // [S2001] 계약 10주만(조정 계약 뺌)
+  out.push({ cp, exp:m[3], k:+m[4].replace(/,/g, ''), cl:_krOptNum(r.TDD_CLSPRC), nb:_krOptNum(r.NXTDD_BAS_PRC), iv:_krOptNum(r.IMP_VOLT), v:+r.ACC_TRDVOL||0, val:+r.ACC_TRDVAL||0, oi:+r.ACC_OPNINT_QTY||0 }); } return out; }   // [S2001]
+function _krOptCalc(d, S, closes){ const all=_krOptParse(d && d.rows), bas=String((d && d.basDd)||''); if(!(S>0) || !all.length || !/^\d{8}$/.test(bas)) return null;   // [S2001] 카드 숫자(시안 B)
+  const basD=new Date(Date.UTC(+bas.slice(0, 4), +bas.slice(4, 6)-1, +bas.slice(6, 8)));   // [S2001]
+  const exps=[...new Set(all.map(c=>c.exp))].sort().filter(e=>_krOptThu2(e)>basD && all.some(c=>c.exp===e && c.nb>0)); if(!exps.length) return null;   // [S2001] 기준일에 끝난 만기(둘째 목요일 = 기준일) · 기준가 없는 만기 뺌
+  const E=exps[0], X=all.filter(c=>c.exp===E), C=X.filter(c=>c.cp==='C'), P=X.filter(c=>c.cp==='P'), CK=new Map(C.map(c=>[c.k, c])), PK=new Map(P.map(c=>[c.k, c]));   // [S2001]
+  const val=c=>(c && c.nb>0)?c.nb:((c && c.cl>0)?c.cl:null), trd=c=>!!c && c.v>0 && c.cl>0 && c.iv>0;   // [S2001] 값 = 기준가(없으면 종가) · 그날 거래 = 거래량 · 종가 · IV 있음
+  const K=[...CK.keys()].filter(k=>PK.has(k) && val(CK.get(k))!=null && val(PK.get(k))!=null).sort((a, b)=>(Math.abs(a-S)-Math.abs(b-S)) || (a-b))[0];   // [S2001] 등가격 = 현물에 가장 가까운(콜 · 풋 둘 다 값 있는) 행사가(같으면 낮은 쪽)
+  const strad=(K!=null)?val(CK.get(K))+val(PK.get(K)):null, band=X.filter(c=>trd(c) && Math.abs(c.k/S-1)<=0.025), avg=a=>a.length?a.reduce((s, c)=>s+c.iv, 0)/a.length:null;   // [S2001] 등가격 IV = 현물 ±2.5% 안 그날 거래된 계약 IV 평균
+  const IV=avg(band), IVc=avg(band.filter(c=>c.cp==='C')), IVp=avg(band.filter(c=>c.cp==='P')), HV=_optHv20(closes), sum=(a, f)=>a.reduce((s, c)=>s+(+c[f]||0), 0);   // [S2001]
+  const vc=sum(C, 'v'), vp=sum(P, 'v'), oc=sum(C, 'oi'), op=sum(P, 'oi'), tc=sum(C, 'val'), tp=sum(P, 'val'), mx=a=>a.reduce((b, c)=>(!b || c.oi>b.oi)?c:b, null), maxC=mx(C), maxP=mx(P);   // [S2001] 미결제 가장 많은 행사가(같으면 앞 = 낮은 행사가)
+  const ks=[...new Set(X.map(c=>c.k))].filter(k=>Math.abs(k/S-1)<=0.2), oi=k=>((CK.get(k)||{}).oi||0)+((PK.get(k)||{}).oi||0), top=ks.reduce((m, k)=>Math.max(m, oi(k)), 0);   // [S2001] 막대 후보 = 현물 ±20% 안
+  const lad=ks.filter(k=>k===K || oi(k)>=top*0.05).sort((a, b)=>(Math.abs(a-S)-Math.abs(b-S)) || (a-b)).slice(0, 9).sort((a, b)=>b-a).map(k=>({ k, c:(CK.get(k)||{}).oi||0, p:(PK.get(k)||{}).oi||0, atm:k===K }));   // [S2001] 미국 카드와 같은 고르기(5% · 가까운 9 · 등가격 늘)
+  const others=exps.slice(1).map(e=>{ const Y=all.filter(c=>c.exp===e); return { e, oc:sum(Y.filter(c=>c.cp==='C'), 'oi'), op:sum(Y.filter(c=>c.cp==='P'), 'oi'), v:sum(Y, 'v') }; });   // [S2001] 다른 만기 미결제(시안 B)
+  return { S, E, expD:_krOptThu2(E), K, strad, em:(strad!=null)?strad/S*100:null, lo:(strad!=null)?S-strad:null, hi:(strad!=null)?S+strad:null, IV, IVc, IVp, nBand:band.length, HV, ivhv:(IV!=null && HV!=null)?IV-HV:null,   // [S2001] 범위 = 현물 ± 등가격 콜 + 풋 값(시안 B)
+    vc, vp, oc, op, pcr:(oc>0)?op/oc:null, tc, tp, maxC:(maxC && maxC.oi>0)?{ k:maxC.k, n:maxC.oi }:null, maxP:(maxP && maxP.oi>0)?{ k:maxP.k, n:maxP.oi }:null, lad, nT:X.filter(c=>c.v>0).length, nX:X.length, others, bas }; }   // [S2001]
+function _krOptDay(stock, indicators){ try{ let rows=null;   // [S2001] 일봉(현물 · 20일 흔들림) — 지금 TF 가 일봉이면 지금 봉 · 아니면 멀티TF 일봉 보관(_optCloses 와 같은 곳)
+  if(typeof _analTF==='undefined' || _analTF==='day') rows=(indicators && indicators._advanced && Array.isArray(indicators._advanced.rows))?indicators._advanced.rows:(Array.isArray(stock._lastAnalCandles)?stock._lastAnalCandles:null);   // [S2001]
+  if(!rows && typeof _analTFCache!=='undefined' && _analTFCache.day && Array.isArray(_analTFCache.day.rows)) rows=_analTFCache.day.rows;   // [S2001]
+  return rows?rows.map(r=>({ d:String((r.date!=null)?r.date:(r.t!=null?r.t:'')).replace(/-/g, '').slice(0, 8), c:+((r.close!=null)?r.close:r.c) })).filter(r=>r.c>0):null; }catch(_){ return null; } }   // [S2001]
+function _krOptSpot(day, bas){ if(!day || !day.length) return null; let i=-1; for(let j=day.length-1;j>=0;j--) if(/^\d{8}$/.test(day[j].d) && day[j].d<=bas){ i=j; break; } if(i<0) return null;   // [S2001] 기준일 종가(그날이 없으면 그 앞 마지막 일봉)
+  return { S:day[i].c, d:day[i].d, same:day[i].d===bas, closes:day.slice(Math.max(0, i-24), i+1).map(r=>r.c) }; }   // [S2001] 20일 흔들림 = 그날까지 일봉 종가
+function _krOptHtml(cx){ const T2='var(--text2)', T3='var(--text3)', L=window._sxKrOptL||{}, E=window._sxKrOptC && window._sxKrOptC[cx.key], open=(window._sxKrOptOpen===cx.key);   // [S2001] 카드 글 — 목록 받는 중 · 옵션 없음(숨김) · 받는 중 · 못 받음 · 네 칸 + 막대 + 지표
+  const won=v=>(v==null)?'—':(Math.round(+v).toLocaleString('en-US')+'원'), pc=(v, n)=>(v==null)?'—':((+v).toFixed((n==null)?1:n)+'%'), n0=v=>Math.round(+v||0).toLocaleString('en-US'), sk=k=>(+k).toLocaleString('en-US'), md8=s=>s.slice(4, 6)+'/'+s.slice(6, 8);   // [S2001]
+  const head=sub=>'<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px"><span style="font-size:13px;font-weight:800;color:var(--text)">⏳ 주식 옵션</span><span style="font-size:9.5px;color:'+T3+'">읽기 도움 · 판정 아님</span></div>'   // [S2001] 미국 카드와 같은 머리
+    +'<div data-kropt-meta="1" style="font-size:10px;color:'+T3+';margin-bottom:10px;line-height:1.45">'+sub+'</div>';   // [S2001]
+  const foot='<div style="font-size:9px;color:'+T3+';margin-top:9px;text-align:center;line-height:1.5">성적 주장 없음 · 옵션 숫자가 주가 방향을 알려준다는 뜻 아님 · 네 칸 · 막대는 이 만기 하나만 셈</div>';   // [S2001]
+  if(!cx.krx) return '';   // [S2001] 자기 주식옵션 없는 종목(또는 목록을 아직 못 받음) = 카드 없음
+  if(!E) return head('옵션 받는 중…')+'<div style="height:64px;border-radius:10px;background:var(--surface2)"></div>'+foot;   // [S2001]
+  const d=E.d, sp=_krOptSpot(cx.day, String((d && d.basDd)||'')), x=(d && !d.error && sp)?_krOptCalc(d, sp.S, sp.closes):null;   // [S2001]
+  if(!x) return head((d && !d.error)?('옵션 자료를 셈하지 못했어요('+(sp?'살아 있는 월물 없음':'기준일 일봉 없음')+')'):'옵션 자료를 못 받았어요(받기 실패)')+foot;   // [S2001]
+  const v=x.vc+x.vp, c=(v>0)?Math.round(x.vc/v*100):null, p=(c!=null)?100-c:null, cp=(c==null)?'거래 없음':((Math.abs(c-p)<10)?'콜 · 풋 비슷':((c>p)?'콜이 더 많음':'풋이 더 많음'));   // [S2001] 말 기준 = 미국 카드(10%p · 2%p)
+  const ih=(x.ivhv==null)?((x.IV==null)?'옵션 흔들림 자료 없음':'실제 흔들림 자료 없음'):((Math.abs(x.ivhv)<2)?'실제와 비슷':('실제보다 '+Math.abs(x.ivhv).toFixed(1)+'%p '+((x.ivhv>0)?'높음':'낮음')));   // [S2001]
+  const t=x.tc+x.tp, tcp=(t>0)?Math.round(x.tc/t*100):null, ex=x.expD.toISOString().slice(0, 10), md=ex.slice(5).replace('-', '/'), dd=Math.max(0, Math.ceil((x.expD.getTime()+6*3600e3+20*60e3-Date.now())/86400000));   // [S2001] 최종거래일 15:20 KST 까지 남은 날
+  const meta='기준 '+md8(x.bas)+' 마감 · 월물 '+ex+' (D-'+dd+') · <span style="white-space:nowrap">현물 '+won(x.S)+(sp.same?'':'('+md8(sp.d)+' 종가 · 기준일과 다름)')+'</span> · KRX 하루치(다음 영업일 아침) · 거래된 계약 '+x.nT+' / '+x.nX;   // [S2001]
+  const CL=_OPT_CL, PT=_OPT_PT, bar=(a, b)=>(a==null)?'':'<div style="display:flex;height:5px;border-radius:3px;overflow:hidden;margin:3px 0 5px"><div style="width:'+a+'%;background:'+CL.f+'"></div><div style="width:'+b+'%;background:'+PT.f+'"></div></div>';   // [S2001]
+  const tile=(i, lab, big, small, extra)=>'<div data-kropt-tile="'+i+'" style="padding:9px 10px;border-radius:10px;background:var(--surface2)"><div style="font-size:9.5px;color:'+T3+'">'+lab+'</div>'   // [S2001]
+    +'<div data-kropt-big="'+i+'" style="font-size:14px;font-weight:800;color:var(--text);margin:3px 0 3px;line-height:1.3;font-variant-numeric:tabular-nums">'+big+'</div>'+(extra||'')+'<div style="font-size:9.5px;color:'+T2+';line-height:1.45">'+small+'</div></div>';   // [S2001]
+  let h=head(meta)+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'   // [S2001] 네 칸
+    +tile(1, '만기까지 가격 범위', (x.lo==null)?'—':(won(x.lo)+' ~<br>'+won(x.hi)), md+'까지 · 등가격('+((x.K!=null)?sk(x.K):'—')+') 콜 + 풋 기준가 '+won(x.strad)+'만큼 위아래(옵션 값이 담은 기대 변동폭)')   // [S2001]
+    +tile(2, '콜 · 풋 거래', cp, (c==null)?'기준일 거래 없음':('콜 '+c+'% · 풋 '+p+'% · 기준일 · 이 만기 · 방향 판단 아님'), bar(c, p))   // [S2001]
+    +tile(3, '옵션이 담은 흔들림', ih, (x.IV==null)?'등가격 근처 그날 거래된 계약이 없음':('옵션 '+pc(x.IV)+'(콜 '+pc(x.IVc)+' · 풋 '+pc(x.IVp)+') · '+((x.HV==null)?'일봉 20개가 없어 비교 못 함':('최근 20일 실제 '+pc(x.HV)))))   // [S2001]
+    +tile(4, '풋 / 콜 미결제', (x.pcr==null)?'—':x.pcr.toFixed(2), '풋 '+n0(x.op)+' ÷ 콜 '+n0(x.oc)+' 계약 · 1보다 크면 풋이 더 쌓임')+'</div>';   // [S2001]
+  if(x.lad.length){ const mxo=Math.max(1, ...x.lad.map(r=>Math.max(r.c, r.p)));   // [S2001] 행사가별 미결제 막대(콜 왼쪽 · 풋 오른쪽 · ◂ = 등가격)
+    h+='<div data-kropt-lad="1" style="margin-top:10px;padding:9px 10px;border-radius:10px;background:var(--surface2)"><div style="display:flex;justify-content:space-between;font-size:9.5px;color:'+T3+';margin-bottom:6px"><span style="color:'+CL.t+';font-weight:700">콜 미결제</span><span>행사가</span><span style="color:'+PT.t+';font-weight:700">풋 미결제</span></div>';   // [S2001]
+    for(const r of x.lad) h+='<div data-kropt-row="'+r.k+'" style="display:grid;grid-template-columns:1fr 66px 1fr;align-items:center;gap:6px;height:17px">'   // [S2001]
+      +'<div style="display:grid;grid-template-columns:40px 1fr;align-items:center;gap:4px"><span style="font-size:8.5px;color:'+T3+';text-align:right;font-variant-numeric:tabular-nums">'+n0(r.c)+'</span><div style="display:flex;justify-content:flex-end"><div style="height:7px;border-radius:2px;background:'+CL.f+';width:'+Math.max(1, r.c/mxo*100).toFixed(1)+'%"></div></div></div>'   // [S2001]
+      +'<div style="text-align:center;font-size:10px;font-weight:'+(r.atm?800:600)+';color:var(--text);'+(r.atm?'background:var(--bg);border-radius:6px;outline:1px solid var(--border);':'')+'font-variant-numeric:tabular-nums">'+sk(r.k)+(r.atm?' ◂':'')+'</div>'   // [S2001]
+      +'<div style="display:grid;grid-template-columns:1fr 40px;align-items:center;gap:4px"><div style="display:flex"><div style="height:7px;border-radius:2px;background:'+PT.f+';width:'+Math.max(1, r.p/mxo*100).toFixed(1)+'%"></div></div><span style="font-size:8.5px;color:'+T3+';font-variant-numeric:tabular-nums">'+n0(r.p)+'</span></div></div>';   // [S2001]
+    h+='<div style="font-size:9px;color:'+T2+';margin-top:6px;line-height:1.45">◂ = 현물에 가장 가까운 행사가 · 이 만기 전체에서 가장 많이 쌓인 곳: 콜 '+(x.maxC?(sk(x.maxC.k)+'('+n0(x.maxC.n)+')'):'—')+' · 풋 '+(x.maxP?(sk(x.maxP.k)+'('+n0(x.maxP.n)+')'):'—')+'</div>';   // [S2001]
+    if(x.others.length) h+='<div data-kropt-others="1" style="font-size:9px;color:'+T2+';margin-top:5px;line-height:1.5;padding-top:5px;border-top:1px dashed var(--border)">다른 만기 미결제: '+x.others.map(o=>'<span style="white-space:nowrap">'+(+o.e.slice(4, 6))+'월물 콜 '+n0(o.oc)+' / 풋 '+n0(o.op)+(o.v?'':'(그날 거래 0)')+'</span>').join(' · ')+'</div>';   // [S2001] 시안 B
+    h+='</div>'; }   // [S2001]
+  h+='<div data-kropt-more="1" onclick="_krOptTap()" style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:8px 2px 2px;border-top:1px solid var(--border);cursor:pointer"><span style="font-size:11.5px;font-weight:800;color:var(--text)">'+(open?'▾':'▸')+' 옵션 지표 <span style="font-size:9.5px;font-weight:500;color:'+T3+'">콜 · 풋 · IV · 흔들림</span></span><span style="font-size:9.5px;color:'+T3+'">'+(open?'접기':'펼치기')+'</span></div>';   // [S2001]
+  if(open){ const m=(i, lab, big, small, extra)=>'<div data-kropt-m="'+i+'" style="padding:7px 2px;border-bottom:1px solid var(--border)"><div style="font-size:9.5px;color:'+T3+'">'+lab+'</div><div style="font-size:15px;font-weight:800;color:var(--text);margin:2px 0;font-variant-numeric:tabular-nums">'+big+'</div>'+(extra||'')+'<div style="font-size:9px;color:'+T2+';line-height:1.45">'+small+'</div></div>';   // [S2001] 옵션 지표 여섯
+    h+='<div data-kropt-panel="1" style="display:grid;grid-template-columns:1fr 1fr;column-gap:12px">'   // [S2001]
+      +m(1, '거래량 콜 : 풋', (c==null)?'—':(c+' : '+p), '기준일 · 이 만기 계약 수 · 콜 '+n0(x.vc)+' · 풋 '+n0(x.vp), bar(c, p))   // [S2001]
+      +m(2, '풋 / 콜 미결제 비율', (x.pcr==null)?'—':x.pcr.toFixed(2), '풋 계약 ÷ 콜 계약 · 어느 쪽이 더 쌓였는지')   // [S2001]
+      +m(3, '등가격 IV', pc(x.IV), 'KRX 가 옵션 값에서 거꾸로 셈한 연율 흔들림 · 현물 ±2.5% 안 그날 거래된 계약 '+x.nBand+'개 평균 · 콜 '+pc(x.IVc)+' · 풋 '+pc(x.IVp))   // [S2001]
+      +m(4, '기대 변동폭', (x.em==null)?'—':('±'+pc(x.em, 2)), '만기 '+md+'까지 · 등가격('+((x.K!=null)?sk(x.K):'—')+') 콜 + 풋 기준가 ÷ 현물')   // [S2001]
+      +m(5, 'IV − HV', (x.ivhv==null)?'—':(((x.ivhv>0)?'+':'−')+Math.abs(x.ivhv).toFixed(1)+'%p'), '등가격 IV '+pc(x.IV)+' − 지난 20거래일 실제 흔들림 '+pc(x.HV))   // [S2001]
+      +m(6, '거래대금 콜 : 풋', (tcp==null)?'—':(tcp+' : '+(100-tcp)), '그날 거래된 옵션 값 중 콜과 풋의 몫(KRX 거래대금)')+'</div>'; }   // [S2001]
+  return h+foot; }   // [S2001]
+async function _krOptGet(url){ try{ const r=(typeof _fetchWithRetry==='function')?await _fetchWithRetry(url, null, 25000, 1):await fetch(url); return (r && r.ok)?await r.json():null; }catch(_){ return null; } }   // [S2001] 502 · 404 · 이상한 몸 = null
+async function _krOptLoad(cx){ const L=window._sxKrOptL || (window._sxKrOptL={}), C=window._sxKrOptC || (window._sxKrOptC={}), P=window._sxKrOptP || (window._sxKrOptP={});   // [S2001] 목록 둘(세션에 한 번 · 못 받으면 다음 종목 때 다시) → 이름 짝 → 그 종목 하루치(세션에 한 번)
+  for(const mk of ['kospi', 'kosdaq']) if(!L[mk]){ if(!P['L:'+mk]) P['L:'+mk]=(async()=>{ const d=await _krOptGet(WORKER_BASE+'/krx/opt?mkt='+mk); if(d && Array.isArray(d.prods)) L[mk]={ names:d.prods.map(x=>String(x[0])), basDd:d.basDd }; delete P['L:'+mk]; })();   // [S2001]
+    try{ await P['L:'+mk]; }catch(_){} }   // [S2001]
+  const want=_krOptKey(_KROPT_ALIAS[cx.name] || cx.name); let hit=null;   // [S2001]
+  for(const mk of ['kospi', 'kosdaq']){ const l=L[mk]; if(!l) continue; const nm=l.names.find(n=>_krOptKey(n)===want); if(nm){ hit={ mk, nm }; break; } }   // [S2001]
+  cx.krx=hit; const el0=document.getElementById('sxKrOptCard'); if(el0 && el0.getAttribute('data-key')===cx.key){ el0.innerHTML=_krOptHtml(cx); el0.style.display=hit?'':'none'; }   // [S2001] 없으면 숨김 · 있으면 받는 중 칸
+  if(!hit) return;   // [S2001]
+  if(!C[cx.key] && !P[cx.key]) P[cx.key]=(async()=>{ const d=await _krOptGet(WORKER_BASE+'/krx/opt?mkt='+hit.mk+'&name='+encodeURIComponent(hit.nm)); C[cx.key]={ d:(d && Array.isArray(d.rows))?d:null }; delete P[cx.key]; })();   // [S2001]
+  try{ if(P[cx.key]) await P[cx.key]; }catch(_){}   // [S2001]
+  try{ const el=document.getElementById('sxKrOptCard'); if(el && el.getAttribute('data-key')===cx.key){ el.innerHTML=_krOptHtml(window._sxKrOptCx || cx); el.style.display=''; } }catch(_){} }   // [S2001] 그 사이 다른 종목이면 안 그림
+function _krOptTap(){ try{ const cx=window._sxKrOptCx, el=document.getElementById('sxKrOptCard'); if(!cx || !el) return; window._sxKrOptOpen=(window._sxKrOptOpen===cx.key)?null:cx.key; if(typeof _sxVib==='function') _sxVib(8); el.innerHTML=_krOptHtml(cx); }catch(_){} }   // [S2001] 옵션 지표 펼침 · 접힘
+if(typeof window!=='undefined'){ window._krOptTap=_krOptTap; }   // [S2001]
+function _buildKrOptCard(stock, indicators){ try{ const mk=String((stock && (stock._mkt||stock.market)) || (typeof currentMarket!=='undefined'?currentMarket:'')).toLowerCase();   // [S2001] 🏛️ 카드와 같은 시장 읽기 · KR 만
+  if(mk!=='kr' || !stock || !stock.code || !stock.name) return '';   // [S2001]
+  const key='kr:'+String(stock.code), prev=window._sxKrOptCx, cx={ key, code:String(stock.code), name:String(stock.name), day:_krOptDay(stock, indicators), krx:(prev && prev.key===key)?prev.krx:null };   // [S2001]
+  window._sxKrOptCx=cx; if(window._sxKrOptOpen && window._sxKrOptOpen!==key) window._sxKrOptOpen=null;   // [S2001]
+  setTimeout(()=>{ _krOptLoad(cx); }, 0);   // [S2001] 목록 · 하루치는 세션 보관(두 번째부터 바로)
+  return '<div class="anal-header-card" id="sxKrOptCard" data-key="'+key+'" style="margin-top:10px;text-align:left;word-break:keep-all'+(cx.krx?'':';display:none')+'">'+_krOptHtml(cx)+'</div>'; }catch(_e){ return ''; } }   // [S2001] 처음 = 숨김 → 목록 받고 옵션 있으면 보임
 if(typeof window!=='undefined'){ window._pcIn=_pcIn; window._pcCur=_pcCur; }   // [S1955]
 function _buildPredictLab(inner){
   return '<div id="sxPredLab" style="margin:14px 0 10px;padding:10px 8px 0;border-radius:14px;border:1px solid #7c3aed55;background:#7c3aed0a">'
@@ -28947,6 +29035,7 @@ function renderAnalysisResult(stock, scores, indicators, qs, analTime, sectorItp
     ${(()=>{ try{ return _buildPcCard(stock, indicators); }catch(_ePc1955){ console.warn('[S1955] 포지션 계산 카드 실패', _ePc1955); return ''; } })()}<!-- [S1955] 🧮 포지션 계산(계산만 · 판정 아님 · 매수(현물)만) — 🕯️ 캔들 · 차트 읽기 아래 -->
     ${(()=>{ try{ return _build6pCard(stock, indicators); }catch(_e6p1979){ console.warn('[S1979] 대가 6원칙 카드 실패', _e6p1979); return ''; } })()}<!-- [S1979] 🏛️ 대가 6원칙(읽기 도움 · 판정 아님 · 성적 주장 없음) — 🧮 포지션 계산 아래 · KR · US 만 -->
     ${(()=>{ try{ return _buildOptCard(stock, indicators); }catch(_eOpt1980){ console.warn('[S1980] 주식 옵션 카드 실패', _eOpt1980); return ''; } })()}<!-- [S1980] ⏳ 주식 옵션(읽기 도움 · 판정 아님 · 성적 주장 없음) — 🏛️ 대가 6원칙 아래 · US 만 -->
+    ${(()=>{ try{ return _buildKrOptCard(stock, indicators); }catch(_eKrOpt2001){ console.warn('[S2001] 국내 주식 옵션 카드 실패', _eKrOpt2001); return ''; } })()}<!-- [S2001] ⏳ 국내 주식 옵션(KRX 하루치 · 시안 B · 읽기 도움 · 판정 아님 · 성적 주장 없음) — 미국 카드 자리(🏛️ 대가 6원칙 아래) · KR 만 · 자기 옵션 있는 종목만 -->
     <div class="anal-header-card" style="margin-top:10px">
       <!-- [S969→S970] 레시피 해석 카드 — 구 점수축 카드2(threeStageReport 판정) + S69 실전가이드(_pgShared) 대체.
            설계: SIGNALX_시즌1_해석전환_설계.md. 시즌1 = "레시피의 구도적 해석기"(판정 아님).
