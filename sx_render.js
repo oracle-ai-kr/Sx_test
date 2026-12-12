@@ -17246,13 +17246,16 @@ function _cndHkr(rows){ try{ const TV=(typeof window!=='undefined')?window.SXTV:
   const n=rows.length, li=n-1, p=TV.params('rnk'), H=IH.calc(rows, TV.params('hka')), R=IR.calc(rows, p); if(!(n>0) || !H || !R) return { err:'calc' };   /* [S1999] */
   const s=H.st[li]; let k=0, f=-1, g=-1, any=false; for(let i=li;i>=0 && Math.sign(H.st[i])===Math.sign(s);i--) k++;   /* [S1999] HA 같은 색 연속 */
   for(let i=0;i<n;i++) if(R.mk[i]){ any=true; break; } for(let i=li;i>0;i--) if(R.dir[i]!==R.dir[i-1]){ f=i; break; } for(let i=li;i>=0;i--) if(R.buy[i] || R.sell[i]){ g=i; break; }   /* [S1999] 벽돌 · 방향 바뀜 · 이중 필터 */
-  return { n, s, k, ok:isFinite(H.hO[li]) && isFinite(H.hC[li]), any, d:R.dir[li], run:R.run[li], top:R.top[li], bot:R.bot[li], f, g, gUp:g>=0?!!R.buy[g]:null, p }; }catch(_e){ return { err:'calc' }; } }   /* [S1999] */
+  return { n, s, k, ok:isFinite(H.hO[li]) && isFinite(H.hC[li]), any, d:R.dir[li], run:R.run[li], top:R.top[li], bot:R.bot[li], f, g, gUp:g>=0?!!R.buy[g]:null, p, A:R.A?R.A[li]:NaN, c:+((rows[li]||{}).close) }; }catch(_e){ return { err:'calc' }; } }   /* [S1999] · [S2000] A(지금 ATR) · c(종가) */
+function _cndHkrNx(D, F){ const u=D.d===1, c=D.c, A=D.A;   /* [S2000] 📖 Renko 줄과 같은 글 — 종가가 벽돌 밖이면 자리 말 · 다음 벽돌 문턱(지금 ATR · 사용자 2026-12-12 시안 B) */
+  const pos=isFinite(c)?(c<D.bot?(' · 종가 '+F(c)+' = 벽돌 아래('+(u?'아직 ▲':'▼ 새 벽돌 아직')+')'):(c>D.top?(' · 종가 '+F(c)+' = 벽돌 위('+(u?'▲ 새 벽돌 아직':'아직 ▼')+')'):'')):'';   /* [S2000] */
+  return pos+((isFinite(A) && A>0)?(' · 다음 벽돌 ▼ '+F(D.bot-A)+' 이하 · ▲ '+F(D.top+A)+' 이상(지금 ATR '+F(A)+')'):''); }   /* [S2000] */
 function _cndHkrHtml(rows, U){ const { F, T2, T3, chip, line, sub } = U, D=_cndHkr(rows);   /* [S1999] */
   let h='<div data-cnd-hkr="1">'+sub('🧱 하이킨아시 · 렌코','마지막 봉 · 풀차트 지표 둘과 같은 셈');   /* [S1999] */
   if(D.err || !D.ok) return h+'<div style="font-size:10px;color:'+T3+'">'+(D.err==='nolib'?'하이킨아시 · 렌코 계산 파일을 못 불렀어요(sx_tvind_nolic.js)':'하이킨아시 · 렌코 계산 오류')+'</div></div>';   /* [S1999] */
   const li=D.n-1, p=D.p, ago=t=>t===0?'마지막 봉':t+'봉 전', shp=D.s===2?'아래꼬리 없는 양봉(힘 있음)':(D.s===1?'아래꼬리 있는 양봉':(D.s===-2?'위꼬리 없는 음봉(힘 있음)':'위꼬리 있는 음봉'));   /* [S1999] */
   const c1=chip((D.s>0?'▲ HA 양봉 ':'▼ HA 음봉 ')+D.k+'봉 연속', D.s>0?1:-1), c2=D.any?chip((D.d===1?'▲ 렌코 상승 벽돌 ':'▼ 렌코 하락 벽돌 ')+D.run+'개째', D.d):chip('렌코 벽돌 아직 없음', 0);   /* [S1999] */
-  h+=line('<span data-hkr-ha="'+D.s+'" data-hkr-rk="'+(D.any?D.d:0)+'"></span>'+c1+' '+c2+'<br><span style="font-size:9.5px">HA 마지막 봉 = '+shp+' · 렌코(ATR '+p.atrLen+(p.box==='fix'?' · 마지막 ATR 고정':'')+')'+(D.any?(' 벽돌 크기 '+F(D.top-D.bot)+' · 지금 벽돌 '+F(D.bot)+' ~ '+F(D.top)):'')+(D.f>=0?(' · 방향 바뀜 '+ago(li-D.f)):'')+(D.g>=0?(' · 이중 필터'+(p.sig==='strong'?'(강한 봉)':'')+' '+(D.gUp?'▲':'▼')+' '+ago(li-D.g)):'')+'</span>');   /* [S1999] */
+  h+=line('<span data-hkr-ha="'+D.s+'" data-hkr-rk="'+(D.any?D.d:0)+'"></span>'+c1+' '+c2+'<br><span style="font-size:9.5px">HA 마지막 봉 = '+shp+' · 렌코(ATR '+p.atrLen+(p.box==='fix'?' · 마지막 ATR 고정':'')+')'+(D.any?(' 벽돌 크기 '+F(D.top-D.bot)+' · 지금 벽돌 '+F(D.bot)+' ~ '+F(D.top)+_cndHkrNx(D, F)):'')+(D.f>=0?(' · 방향 바뀜 '+ago(li-D.f)):'')+(D.g>=0?(' · 이중 필터'+(p.sig==='strong'?'(강한 봉)':'')+' '+(D.gUp?'▲':'▼')+' '+ago(li-D.g)):'')+'</span>');   /* [S1999] · [S2000] _cndHkrNx */
   h+='<div data-cnd-hkr-res="1" style="font-size:9px;line-height:1.55;margin-top:3px;padding:4px 7px;border-radius:7px;background:#6b728014;color:'+T2+'"><b>잰 결과: 아직 안 잼</b> <span style="color:'+T3+'">(읽기 도움 · 판정 아님 · 그림은 풀차트 ＋ 지표 🕯️ 하이킨아시 · 🧱 렌코(ATR) 계단)</span></div>';   /* [S1999] */
   return h+'</div>'; }   /* [S1999] */
 function _cndCardHtml(cx){ try{
