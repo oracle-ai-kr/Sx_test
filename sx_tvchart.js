@@ -7,6 +7,7 @@
 //   [S1870] 지표 정의에 app(앱 자체 정의 · 출처 글) 이 있으면 설정 시트 출처 줄을 그 글로(🎯 ICT 오더블록 — TradingView 스크립트가 아님)
 //   [S1872] 지표 읽기 한 줄(사용자 22:12) — SXTV.READ[id](sx_tvread.js · 앱 자체) 가 있으면 아래 칸 제목 아래 · 캔들 칸 아래 '차트 위 지표 읽기' 묶음 · RSI · MACD 는 sx_chart.js 가 값을 넘김(readLine) · 끝에 '읽기 도움 · 판정 아님' 한 줄
 //   [S1871] 설정 줄 접기(사용자 22:15) — 머리 ⚙️ 버튼(켠 지표 수 · ▾ 접힘 / ▴ 펼침)으로 '보일 봉' 줄 · 범례 줄(⚙️ 👁 ✕)을 펼치거나 접음 · 처음엔 접힘 · 상태 저장(fold)
+//   [S2000] 설정 시트 '기본' 글 — 앱이 더한 고르기 칸(app · optNm)은 속 이름(ha · bar · c · std) 대신 보이는 이름(끝 '(기본)' 뗌) · TradingView 에서 옮긴 칸은 원본 값 그대로(원본과 맞춰 보기) · 사용자 2026-12-12
 var SXTV = (function(){
 'use strict';
 // ── 파인 약속(offline/_pta.js fe4a960e2934 5 ~ 35줄 글자 그대로) ──
@@ -170,6 +171,7 @@ function topHtml() { const s = st(); if (s.fold) return '';   // [S1871] 접힘 
   return h; }
 // 시트(목록 · 설정) — 다시 그려도 열린 채로
 let _sheet = null;   // { kind:'list' } | { kind:'gear', id }
+const defNm = i => (i.t === 'sel' && i.app && i.optNm && i.optNm[i.d] != null) ? String(i.optNm[i.d]).replace(/\(기본\)$/, '') : i.d;   // [S2000] 앱이 더한 고르기 칸만 보이는 이름
 const SHEET = 'position:absolute;left:0;right:0;bottom:0;max-height:72%;overflow-y:auto;background:#fff;border-top:1px solid #e5e7eb;border-radius:14px 14px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);padding:12px 14px 18px;z-index:5';
 function sheetHtml() { if (!_sheet) return '';
   const close = '<span onclick="window._sxTv&&_sxTv.close()" style="cursor:pointer;font-size:14px;color:#6b7280;padding:0 4px">✕</span>';
@@ -185,7 +187,7 @@ function sheetHtml() { if (!_sheet) return '';
   let h = '<div id="sxTvSheet" data-tv-sheet="gear" data-tv-id="' + id + '" style="' + SHEET + '"><div style="display:flex;align-items:center;margin-bottom:4px"><b style="flex:1;font-size:13px;color:#111">⚙️ ' + esc(d.kname) + '</b>' + close + '</div>';
   h += '<div style="font-size:9px;color:#9ca3af;margin-bottom:8px">' + esc(d.name) + '</div>';
   d.inputs.forEach(i => { const v = p[i.k];
-    h += '<label style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f3f4f6"><span style="flex:1;min-width:0"><span style="font-size:12px;color:#111">' + esc(i.nm) + '</span><br><span style="font-size:9px;color:#9ca3af">' + esc(i.o) + ' · 기본 ' + esc(i.t === 'bool' ? (i.d ? '켬' : '끔') : i.d) + '</span></span>';
+    h += '<label style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f3f4f6"><span style="flex:1;min-width:0"><span style="font-size:12px;color:#111">' + esc(i.nm) + '</span><br><span style="font-size:9px;color:#9ca3af">' + esc(i.o) + ' · 기본 ' + esc(i.t === 'bool' ? (i.d ? '켬' : '끔') : defNm(i)) + '</span></span>';   // [S2000] defNm
     if (i.t === 'sel') h += '<select data-tv-in="' + i.k + '" onchange="window._sxTv&&_sxTv.set(\'' + id + '\',\'' + i.k + '\',this.value)" style="font-size:12px;padding:4px 6px;border:1px solid #d1d5db;border-radius:6px;background:#fff;max-width:150px">' + (i.opts || []).map(o => '<option value="' + esc(o) + '"' + (o === v ? ' selected' : '') + '>' + esc((i.optNm && i.optNm[o]) || o) + '</option>').join('') + '</select>';   // [S1866]
     else if (i.t === 'bool') h += '<input type="checkbox" data-tv-in="' + i.k + '"' + (v ? ' checked' : '') + ' onchange="window._sxTv&&_sxTv.set(\'' + id + '\',\'' + i.k + '\',this.checked)" style="width:20px;height:20px">';
     else h += '<input type="number" inputmode="decimal" data-tv-in="' + i.k + '" value="' + esc(v) + '"' + (i.min != null ? ' min="' + i.min + '"' : '') + (i.max != null ? ' max="' + i.max + '"' : '') + ' step="' + (i.t === 'int' ? 1 : (i.step || 'any')) + '" onchange="window._sxTv&&_sxTv.set(\'' + id + '\',\'' + i.k + '\',this.value)" style="width:76px;font-size:13px;padding:4px 6px;border:1px solid #d1d5db;border-radius:6px;text-align:right">';
