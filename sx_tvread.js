@@ -54,7 +54,10 @@ const R1 = {
     return { t: (s > 0 ? '▲ ' : '▼ ') + (s === 2 ? '아래꼬리 없는 양봉' : s === 1 ? '양봉(아래꼬리 있음)' : s === -2 ? '위꼬리 없는 음봉' : '음봉(위꼬리 있음)') + (ks > 1 ? ' ' + ks + '봉째' : '') + ' · ' + (s > 0 ? '양봉' : '음봉') + ' ' + k + '봉 연속', ok: null }; },   // [S1999]
   rnk(R, p, rows) { const li = rows.length - 1; let any = false, f = -1, g = -1; for (let i = 0; i <= li; i++) if (R.mk[i]) { any = true; break; } if (!any) return { t: '벽돌 아직 없음(ATR ' + p.atrLen + ')', ok: null };   // [S1999] 🧱 렌코(ATR) 계단 — 같은 방향 벽돌 수 · 벽돌 크기 · 방향 바뀐 봉 · 마지막 이중 필터 ▲▼
     for (let i = li; i > 0; i--) if (R.dir[i] !== R.dir[i - 1]) { f = i; break; } g = Math.max(lastI(R.buy, li), lastI(R.sell, li));   // [S1999]
-    return { t: (R.dir[li] === 1 ? '▲ 상승' : '▼ 하락') + ' 벽돌 ' + R.run[li] + '개째(벽돌 크기 ' + px(R.top[li] - R.bot[li]) + ')' + (f >= 0 ? ' · 방향 바뀜 ' + ago(li, f) : '') + (g >= 0 ? ' · 이중 필터 ' + (R.buy[g] ? '▲ ' : '▼ ') + ago(li, g) : ''), ok: null }; },   // [S1999]
+    const A = R.A ? R.A[li] : NaN, c = closeOf(rows), u = R.dir[li] === 1;   // [S2000] 다음 벽돌 문턱(원본 식 종가 ≥ 위 끝 + 벽돌 · 종가 ≤ 아래 끝 − 벽돌 · 벽돌 = 지금 ATR · '봉마다 ATR' 이면 다음 봉 ATR 에 따라 조금 바뀜) · 종가가 벽돌 밖이면 자리 말(사용자 2026-12-12 시안 B)
+    const pos = fin(c) ? (c < R.bot[li] ? ' · 종가 ' + px(c) + ' = 벽돌 아래(' + (u ? '아직 ▲' : '▼ 새 벽돌 아직') + ')' : (c > R.top[li] ? ' · 종가 ' + px(c) + ' = 벽돌 위(' + (u ? '▲ 새 벽돌 아직' : '아직 ▼') + ')' : '')) : '';   // [S2000]
+    const nx = (fin(A) && A > 0) ? ' · 다음 벽돌 ▼ ' + px(R.bot[li] - A) + ' 이하 · ▲ ' + px(R.top[li] + A) + ' 이상(지금 ATR ' + px(A) + ')' : '';   // [S2000]
+    return { t: (R.dir[li] === 1 ? '▲ 상승' : '▼ 하락') + ' 벽돌 ' + R.run[li] + '개째(벽돌 크기 ' + px(R.top[li] - R.bot[li]) + ')' + pos + nx + (f >= 0 ? ' · 방향 바뀜 ' + ago(li, f) : '') + (g >= 0 ? ' · 이중 필터 ' + (R.buy[g] ? '▲ ' : '▼ ') + ago(li, g) : ''), ok: null }; },   // [S1999] · [S2000] pos · nx
   kzp(R, p, rows) { const c = closeOf(rows); if (!fin(c)) return null; const z = (tf, nm) => { const h = R.lines.find(l => l.tf === tf && l.k === 'H' && fin(l.y)), l = R.lines.find(l => l.tf === tf && l.k === 'L' && fin(l.y)); if (!h || !l) return ''; return nm + ' ' + (c > h.y ? '고가 위' : c < l.y ? '저가 아래' : '범위 안'); };
     const s = [z('W', '지난 주'), z('M', '지난 달')].filter(Boolean); return s.length ? { t: '종가가 ' + s.join(' · '), ok: null } : null; }
 };
