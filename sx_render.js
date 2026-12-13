@@ -2254,6 +2254,7 @@ function _sxTabWrite(tab, m, D){
     if(tab==='cross') _xmatSave(m, D.xmat);
     if(tab==='strat') _cbSave(m, D.cb);
   }
+  if(D && D.rrq) _sxRrIoWrite(m, tab, D.rrq);   /* [S2003] 💼 — 📂 파일에 💼 가 있을 때만(📥 일봉 불러오기 · S2003 전 파일 = 💼 그대로) */
 }
 function _tfImportDay(tab){
   const ctx=window._sxTrendCtx; if(!ctx) return; const m=ctx.market;
@@ -2289,7 +2290,7 @@ function _sxTabExport(tab, el, sfx){ const IO=_sxTabIO(tab); if(!IO) return null
     try{ m.def=IO.def(mk); }catch(e){ m.def={ _err:String(e&&e.message||e) }; }
     m.diff=Array.from(new Set(Object.keys(m.cfg||{}).concat(Object.keys(m.def||{})))).filter(function(k){ return k!=='_ver' && _sxJc((m.cfg||{})[k])!==_sxJc((m.def||{})[k]); }).sort();
     try{ m.fee=_trendFeeOf(mk); }catch(_){ m.fee=null; } try{ m.sig=IO.sig(mk); }catch(_){ m.sig=''; } try{ m.desc=IO.desc(mk); }catch(_){ m.desc=''; }
-    m.lost=_sxTabLost(raw, m.cfg); out.markets[mk]=m; });
+    m.lost=_sxTabLost(raw, m.cfg); m.rrq=_sxRrIoOf(mk, [tab]) /* [S2003] 💼 그 탭 몫 + 계좌 · 위험 % */; out.markets[mk]=m; });
   const name='sxset_'+tab+'_'+tf+'_'+new Date().toISOString().slice(0,10).replace(/-/g,'')+(sfx||'')+'.json';
   try{ _sxDlJson(out, name); if(el){ const t=el.textContent; el.textContent='✅ 3시장'; setTimeout(function(){ try{ el.textContent=t; }catch(_){} },1600); } }catch(e){ if(el) el.textContent='⚠ 실패'; }
   return name; }
@@ -2306,20 +2307,23 @@ function _sxTabImpPlan(tab, m, o){
   if(IO){ if(K==='sx_settings') return { err:'📈 MA 크로스 · 🧪 전략 조합 탭 파일입니다 — 그 탭에서 불러오세요' }; if(K!=='sx_tab_settings') return { err:'설정 파일이 아닙니다' }; if(o.meta.tab!==tab) return { err:'다른 탭 파일입니다(파일 = '+ON+')' }; }
   else { if(K==='sx_tab_settings') return { err:'다른 탭 파일입니다(파일 = '+ON+')' }; if(K!=='sx_settings') return { err:'설정 파일이 아닙니다' }; if(o.meta.imp!=='S1899') return { err:'S1899 전에 내려받은 파일입니다 — 🧪 재료 조건 원래 값이 없어 불러오지 않습니다(지금 ⚙️ 설정으로 다시 내려받은 파일을 쓰세요)' }; }
   const now=String(_sxTfNow()), ftf=String(o.meta.tf||'day'); if(_SX_TF_SPLIT[m] && ftf!==now) return { err:'봉이 다릅니다(파일 '+lb(ftf)+' · 지금 '+lb(now)+') — 봉을 맞춘 뒤 불러오세요' };
-  const M=o.markets[m]; let D;
+  const M=o.markets[m]; let D; const RQ=(M && M.rrq && typeof M.rrq==='object' && !Array.isArray(M.rrq) && !M.rrq._err)?M.rrq:null;   /* [S2003] 💼(없으면 S2003 전 파일 · 💼 그대로) */
   if(IO){ if(!M || !ok(M.cfg)) return { err:'파일에 '+mkL+' 값이 없습니다' }; D={}; D[tab]=M.cfg; }
   else { if(!M || !ok(M.trend) || !ok(M.strat) || (tab==='cross' && !ok(M.xmatStore)) || (tab==='strat' && !ok(M.cellbk))) return { err:'파일에 '+mkL+' 값이 없습니다' }; D={ trend:M.trend, strat:M.strat, xmat:M.xmatStore, cb:M.cellbk }; }
-  const keys=_SX_TAB_PFX[tab].map(function(p){ return _sxTfKey(p, m); }), S0=keys.map(function(k){ return [k, localStorage.getItem(k)]; }), RS=function(){ S0.forEach(function(x){ try{ if(x[1]==null) localStorage.removeItem(x[0]); else localStorage.setItem(x[0], x[1]); }catch(_){} }); }; let before=null, after=null;
-  try{ _sxTabNorm(tab, m); before=_sxTabView(tab, m); RS(); _sxTabWrite(tab, m, JSON.parse(JSON.stringify(D))); after=_sxTabView(tab, m); } finally { RS(); }   // 지금 값을 한 번 저장해 꼴을 맞춘 뒤 읽기(before) → 원문으로 → 미리 써 보기(after) → 원문 그대로 되돌림
+  if(RQ) D.rrq=RQ;   /* [S2003] */
+  const keys=_SX_TAB_PFX[tab].map(function(p){ return _sxTfKey(p, m); }).concat(['SX_RRQ_'+m] /* [S2003] 💼 도 미리 써 본 뒤 원문 그대로 되돌림 */), S0=keys.map(function(k){ return [k, localStorage.getItem(k)]; }), RS=function(){ S0.forEach(function(x){ try{ if(x[1]==null) localStorage.removeItem(x[0]); else localStorage.setItem(x[0], x[1]); }catch(_){} }); }; let before=null, after=null, rb=null, ra=null /* [S2003] 💼 앞 · 뒤 */;
+  try{ _sxTabNorm(tab, m); before=_sxTabView(tab, m); RS(); rb=_sxRrIoOf(m, [tab]) /* [S2003] */; _sxTabWrite(tab, m, JSON.parse(JSON.stringify(D))); after=_sxTabView(tab, m); ra=_sxRrIoOf(m, [tab]) /* [S2003] */; } finally { RS(); }   // 지금 값을 한 번 저장해 꼴을 맞춘 뒤 읽기(before) → 원문으로 → 미리 써 보기(after) → 원문 그대로 되돌림
   const fv=function(v){ const s=(v===undefined)?'없음':((typeof v==='string')?v:JSON.stringify(v)); return (s.length>24)?(s.slice(0,23)+'…'):s; }, SK={ xmat:'🧪 재료 조건', cb:'🧺 칸 바구니' }, SKIP={ _ver:1, _market:1, _legacyChipN:1 }, ch=[], fix=[];
   Object.keys(after).forEach(function(s){ const a=before[s]||{}, b=after[s]||{}; if(SK[s]){ if(_sxJc(a)!==_sxJc(b)) ch.push(SK[s]+' 바뀜'); return; }
     Array.from(new Set(Object.keys(a).concat(Object.keys(b)))).sort().forEach(function(k){ if(!SKIP[k] && _sxJc(a[k])!==_sxJc(b[k])) ch.push(k+' '+fv(a[k])+' → '+fv(b[k])); }); });
+  if(RQ){ _sxRrIoLines(m, tab, rb, ra).forEach(function(x){ ch.push(x); });   /* [S2003] 💼 줄(그 탭 칸 뒤) */
+    ['a','r'].forEach(function(k){ if((k in RQ) && _sxJc(RQ[k])!==_sxJc(ra[k])) fix.push('💼 '+k); }); const ft=(RQ.t && typeof RQ.t==='object' && RQ.t[tab] && typeof RQ.t[tab]==='object')?RQ.t[tab]:{}, at=(ra.t && ra.t[tab])||{}; Object.keys(ft).forEach(function(k){ if(_sxJc(ft[k])!==_sxJc(at[k])) fix.push('💼 '+k); }); }   /* [S2003] 파일 값과 다르게 들어갈 💼 칸(범위 · 꼴 고침) */
   const cmp=function(src, dst, ks){ ks.forEach(function(k){ if(!SKIP[k] && (k in src) && fix.indexOf(k)<0 && _sxJc(src[k])!==_sxJc(dst[k])) fix.push(k); }); };   // 파일에 있는 키만
   if(IO) cmp(D[tab], after[tab], Object.keys(D[tab]));
   else { cmp(D.trend, after.trend, _TREND_RESET_SCOPE.common.concat(_TREND_RESET_SCOPE[tab]||[])); cmp(D.strat, after.strat, (_STRAT_RESET_SCOPE[tab]||Object.keys(D.strat)).concat((tab==='strat')?['rgUp','rgDn','msl' /* [S1940] 📐 */,'xclOn','xclN','xclW','xclR' /* [S1941] 🚫 */,'swX','swN','swAfter','tqB','tqW','tqN','tqP','tqSN','tqK','tqA' /* [S1917] 💰 */,'sxB','sxW','sxJ','sxN','sxP','sxSN','sxK','sxA','twW','twP','twA' /* [S1924] 🛑 · 🛡️ */]:[]));
     if(tab==='cross' && _sxJc(D.xmat)!==_sxJc(after.xmat)) fix.push('🧪 재료 조건'); if(tab==='strat' && _sxJc(D.cb)!==_sxJc(after.cb)) fix.push('🧺 칸 바구니'); }
   const sv=M.saved, saved=IO?(sv===true):!!(sv && typeof sv==='object' && (sv.trend || sv.strat || ((tab==='cross')?sv.xmat:sv.cellbk)));
-  return { D, before, after, ch, fix, saved, meta:o.meta }; }
+  return { D, before, after, ch, fix, saved, meta:o.meta, rq:RQ, rb, ra /* [S2003] 💼 */ }; }
 function _sxTabImportText(tab, m, txt, fname){
   const T=_sxTabName(tab), mkL=_SX_IO_MK[m]||m; let o=null; try{ o=JSON.parse(String(txt)); }catch(_){ o=null; }
   let P; try{ P=_sxTabImpPlan(tab, m, o); }catch(e){ P={ err:'불러오기 준비 중 오류 — '+String(e&&e.message||e) }; }
@@ -2328,11 +2332,12 @@ function _sxTabImportText(tab, m, txt, fname){
   const ts=Date.parse(P.meta.ts||''), tsK=isFinite(ts)?new Date(ts+9*3600e3).toISOString().slice(0,16).replace('T',' '):'?', tfL=(function(){ try{ return _poolTfLbl(String(P.meta.tf||'day')); }catch(_){ return String(P.meta.tf||''); } })();
   const W={ cross:'MA 줄 · ⚙️ 게이트 · 청산 칩 · 🧪 재료 조건 · 💸 수수료(MA 줄은 🧪 전략 조합과 같이 씀 · ↺ 리셋과 같은 범위)', strat:'MA 줄 · 진입/게이트/청산 블록 · 칸 바구니 · 💸 수수료(MA 줄은 📈 MA 크로스와 같이 씀 · ↺ 리셋과 같은 범위)' }[tab]||'이 탭 칸 · 칩 전부(💸 수수료는 다른 탭 값 그대로)';
   const L=P.ch.slice(0,20).map(function(x){ return '· '+x; }).join('\n')+((P.ch.length>20)?('\n… 그 밖 '+(P.ch.length-20)+'칸'):'');
+  const RN=P.rq?'':'\n· 💼 이 파일엔 손익비 · 수량 칸 없음(S2003 전 파일) — 💼 는 지금 값 그대로', RW=(P.rq && (_sxJc((P.rb||{}).a)!==_sxJc((P.ra||{}).a) || _sxJc((P.rb||{}).r)!==_sxJc((P.ra||{}).r)))?'\n\n⚠ 계좌 · 위험 % 는 여섯 탭 💼 · ⚔️ 조건검색 💼 줄 · 🧮 포지션 계산이 같이 씀 — 거기도 바뀜':'';   /* [S2003] 시안(2026-12-13 08:37 '시안대로 해줘') */
   const FX=P.fix.length?('\n\n⚠ 파일 값과 다르게 들어갈 칸 '+P.fix.length+'(범위 · 꼴 고침): '+P.fix.slice(0,10).join(' · ')+((P.fix.length>10)?' …':'')):'';
-  if(!confirm('📂 '+T+' 설정을 파일에서 불러올까요?\n\n파일: '+fname+'\n내려받은 때: '+tsK+' · '+tfL+(P.saved?'':' · ⚠ 파일의 이 시장 값은 저장 안 한 기본값')+'\n시장: '+mkL+'(지금 화면 · 다른 시장은 그 시장 화면에서 따로)\n쓰는 것: '+W+'\n\n바뀌는 칸 '+P.ch.length+':\n'+L+FX+'\n\n넣기 전에 지금 설정을 파일로 한 장 내려받습니다(그 파일을 불러오면 되돌림).')){ P.cancel=true; return P; }
+  if(!confirm('📂 '+T+' 설정을 파일에서 불러올까요?\n\n파일: '+fname+'\n내려받은 때: '+tsK+' · '+tfL+(P.saved?'':' · ⚠ 파일의 이 시장 값은 저장 안 한 기본값')+'\n시장: '+mkL+'(지금 화면 · 다른 시장은 그 시장 화면에서 따로)\n쓰는 것: '+W+(P.rq?' · 💼 손익비 · 수량(이 탭 칩 · 칸 + 계좌 · 위험 %)' /* [S2003] */:'')+'\n\n바뀌는 칸 '+P.ch.length+':\n'+L+RN /* [S2003] */+FX+RW /* [S2003] */+'\n\n넣기 전에 지금 설정을 파일로 한 장 내려받습니다(그 파일을 불러오면 되돌림).')){ P.cancel=true; return P; }
   const d=new Date(), p2=function(n){ return String(n).padStart(2,'0'); }, sfx='_before_'+p2(d.getHours())+p2(d.getMinutes())+p2(d.getSeconds());
   P.backup=_sxTabIO(tab)?_sxTabExport(tab, null, sfx):_sxSettingsExport(null, sfx);
-  _sxTabWrite(tab, m, P.D); P.done=(_sxJc(_sxTabView(tab, m))===_sxJc(P.after));
+  _sxTabWrite(tab, m, P.D); P.done=(_sxJc(_sxTabView(tab, m))===_sxJc(P.after)) && (_sxJc(_sxRrIoOf(m, [tab]))===_sxJc(P.ra)) /* [S2003] 💼 도 미리 본 값과 같아야 */;
   _trendRerender(); try{ _trendRedrawChart(); }catch(_){}
   alert('📂 불러옴 — '+mkL+' '+T+' · '+P.ch.length+'칸 바뀜'+FX.replace('들어갈','들어간')+(P.done?'':'\n\n⚠ 저장 뒤 값이 미리 본 값과 다릅니다 — 화면을 확인하세요')+'\n\n넣기 전 설정은 '+P.backup+' 로 내려받았습니다(그 파일을 불러오면 되돌림).');
   return P; }
@@ -4010,6 +4015,27 @@ function _sxRrSet(tab, k, v){ const ctx=(typeof window!=='undefined')?window._sx
     else return; }   // [S1945]
   try{ localStorage.setItem('SX_RRQ_'+m, JSON.stringify(O)); }catch(_){} _trendRerender(); }   // [S1945]
 if(typeof window!=='undefined'){ window._sxRrSet=_sxRrSet; }   // [S1945]
+// [S2003] 💼 손익비 · 수량 내려받기 · 불러오기 — 탭 파일에 그 탭 몫(t[탭] = 칩 s · g · 칸 sp · gr · gp · nk) + 같이 쓰는 몫(계좌 a · 위험 % r) · 저장값 꼴 그대로(없는 키 = 기본) · 읽기 도움 · 판정 아님 · 성적 주장 없음
+//   사용자 2026-12-12 15:22 · 15:26 · 22:37 '제안대로 부탁해' · 2026-12-13 08:37 '시안대로 해줘' — 앞선 재기(offline/s2003/audit · 여섯 탭 모두 💼 가 파일에 없어 불러오면 안 돌아옴)   [S2003]
+function _sxRrTabClean(tab, t){ const o={}; if(!t || typeof t!=='object' || Array.isArray(t) || !_SX_RR_SL[tab]) return o;   // [S2003] 그 탭 몫을 _sxRrSet 과 같은 규칙으로만 남김(모르는 칩 · 키는 버림)
+  if(_SX_RR_SL[tab].indexOf(t.s)>=0) o.s=t.s; if(_SX_RR_TP.indexOf(t.g)>=0) o.g=t.g;   // [S2003]
+  if(t.nk!=null && t.nk!=='') o.nk=_sxRrV({ nk:t.nk }, 'nk');   // [S2003] 🐢 N 배수 = 고친 값 그대로 둠(_sxRrSet 과 같음)
+  ['sp','gr','gp'].forEach(function(k){ if(t[k]!=null && t[k]!==''){ const z={}; z[k]=t[k]; const x=_sxRrV(z, k); if(x!==_SX_RR_K[k][2]) o[k]=x; } });   // [S2003] 기본 = 키 없음(_sxRrSet 과 같음)
+  return o; }   // [S2003]
+function _sxRrIoOf(mk, tabs){ const O=_sxRrLoad(mk), q={ t:{} };   // [S2003] 내려받기 꼴 = 미리 보기 견줌 꼴(같은 함수) → { a?, r?, t:{ 탭:{…} } }
+  ['a','r'].forEach(function(k){ if(O[k]!=null){ const x={}; _sxRrPutAR(x, k, O[k]); if(k in x) q[k]=x[k]; } });   // [S2003] 계좌 · 위험 % = _sxRrPutAR 규칙(위험 % 기본 = 키 없음)
+  (tabs||[]).forEach(function(tb){ const c=_sxRrTabClean(tb, _sxRrTabO(O, tb)); if(Object.keys(c).length) q.t[tb]=c; });   // [S2003]
+  return q; }   // [S2003]
+function _sxRrIoWrite(mk, tab, q){ if(!q || typeof q!=='object' || Array.isArray(q)) return;   // [S2003] 📂 불러오기 쓰기 — 계좌 · 위험 % + 그 탭 몫만(다른 탭 몫은 그대로) · 파일에 없는 키 = 기본(지움)
+  const O=_sxRrLoad(mk); ['a','r'].forEach(function(k){ if(q[k]!=null) _sxRrPutAR(O, k, q[k]); else delete O[k]; });   // [S2003]
+  const c=_sxRrTabClean(tab, (q.t && typeof q.t==='object' && !Array.isArray(q.t))?q.t[tab]:null); if(!O.t || typeof O.t!=='object' || Array.isArray(O.t)) O.t={};   // [S2003]
+  if(Object.keys(c).length) O.t[tab]=c; else delete O.t[tab];   // [S2003]
+  try{ localStorage.setItem('SX_RRQ_'+mk, JSON.stringify(O)); }catch(_){} }   // [S2003] _sxRrSet 과 같은 저장 키
+const _SX_RR_IOL=[['a','계좌(a)'],['r','위험 %(r)'],['s','🛑 손절 칩(s)'],['sp','손절 %(sp)'],['g','🎯 목표 칩(g)'],['gr','🎯 목표 R 배수(gr)'],['gp','목표 %(gp)'],['nk','🐢 N 배수(nk)']];   // [S2003] 확인 창 💼 줄 이름 · 차례
+function _sxRrIoLines(mk, tab, b, a){ const L=[], tb=function(q){ return (q && q.t && q.t[tab]) || {}; }, cn=function(k){ return (tab==='strat' && k==='atr')?'🛡️ 이중 ATR':(_SX_RR_CN[k]||String(k)); };   // [S2003] 확인 창 '바뀌는 칸' 💼 줄(앞 = 지금 · 뒤 = 넣은 뒤 · 없는 키 = 기본 값으로 보임)
+  const fv=function(k, v){ if(k==='a') return (+((v!=null)?v:(_SX_RR_ACCT[mk]||10000000))).toLocaleString(undefined, { maximumFractionDigits:2 }); if(k==='s' || k==='g') return (v!=null)?cn(v):'기본'; if(k==='nk') return (v!=null)?String(v):'🐢 손절 배수 따름'; return String((v!=null)?v:_SX_RR_K[k][2]); };   // [S2003]
+  _SX_RR_IOL.forEach(function(z){ const k=z[0], top=(k==='a' || k==='r'), x=top?(b||{})[k]:tb(b)[k], y=top?(a||{})[k]:tb(a)[k]; if(_sxJc(x)!==_sxJc(y)) L.push('💼 '+z[1]+' '+fv(k, x)+' → '+fv(k, y)); });   // [S2003]
+  return L; }   // [S2003]
 function _sxRrSlim(R){ if(!R) return null; const lb=(M, k)=>(k && M[k])?M[k].lb:''; return { t:R.tab, m:R.mk, en:R.en, sl:R.sl.v, sb:lb(R.S, R.sl.k), sf:lb(R.S, R.sl.fb), tg:R.tg.v, gb:lb(R.G, R.tg.k), gf:lb(R.G, R.tg.fb), rr:R.rr, q:R.q, cap:R.cap, cost:R.cost, why:R.why }; }   // [S1945] ⚔️ 2단계 결과에 붙이는 꼴(검색 때 값)
 function _sxRrLineHtml(x){ try{ if(!x || typeof x!=='object') return ''; const E=_sxXgEsc, f=(typeof _turtleFmt==='function')?_turtleFmt:(v=>String(v)), nm=v=>(v!=null && v!=='' && isFinite(+v))?+v:NaN, en=nm(x.en), sl=nm(x.sl), tg=nm(x.tg), rr=nm(x.rr), q=nm(x.q), cost=nm(x.cost), mk=x.m, ico=_SX_RR_ICO[x.t]||'';   // [S1945] 결과 목록 💼 한 줄
   let h='<div data-rr-line="'+E(x.t)+'" title="단기 매매 카드 💼 줄과 같은 셈 · 검색 때 값 · 진입 = 그날 종가 · 읽기 도움 · 판정 아님" style="display:flex;flex-wrap:wrap;align-items:center;gap:1px 4px;margin-top:3px;font-size:8.5px;color:var(--text2);line-height:1.45;border:1px solid #93c5fd;background:#3b82f614;border-radius:6px;padding:2px 5px;min-width:0">';   // [S1945]
@@ -5299,6 +5325,7 @@ function _sxSettingsExport(el, sfx){   /* [S1899] sfx = 이름 끝(넣기 전 �
         labeled:Object.keys(L).length };
     }catch(e){ m.xmat={_err:String(e&&e.message||e)}; }
     try{ m.xmatStore=_xmatStore(mk); }catch(e){ m.xmatStore={_err:String(e&&e.message||e)}; } m.lost={ trend:_sxTabLost(raw('SX_TREND'), m.trend), strat:_sxTabLost(raw('SX_STRAT'), m.strat) };   /* [S1899] 🧪 재료 조건 원래 값(불러오기용) · 로더가 버린 칸 */
+    try{ m.rrq=_sxRrIoOf(mk, ['cross','strat']); }catch(e){ m.rrq={ _err:String(e&&e.message||e) }; }   /* [S2003] 💼 📈 · 🧪 두 몫 + 계좌 · 위험 %(이 파일은 두 탭이 같이 불러옴) */
     out.markets[mk]=m;
   });
   try{
@@ -9445,7 +9472,7 @@ function _trendRenderInner(){
     if(sc.xGate3 && sc.xSplit) _pw.push(['#d97706','⬛ 3×3판 출구게이트 + 🚪 출구 분할 동시 ON','두 칩은 <b>축이 다릅니다</b> — ⬛는 장기축(전일 봉), 🚪는 레짐 v3(현재봉). 두 축이 <b>모두</b> 허용해야 데드·ATR이 발동하고, 엇갈리면 둘 다 침묵합니다. 고장이 아니라 설계대로지만 청산이 크게 줄 수 있습니다.']);
     const _pairWarnHtml=_pw.map(function(w){ return `<div style="margin:8px 0 0;padding:8px 10px;background:${w[0]}1a;border:1.5px solid ${w[0]};border-radius:9px;line-height:1.5"><div style="font-size:11px;font-weight:900;color:${w[0]};margin-bottom:3px">⚠ ${w[1]}</div><div style="font-size:9.5px;font-weight:600;color:var(--text2)">${w[2]}</div></div>`; }).join('');
     const _pairBadge=_pw.length?`<span title="짝이 안 맞는 설정 ${_pw.length}건 — 카드에 사유가 적혀 있습니다" style="font-size:8.5px;font-weight:900;padding:2px 7px;border-radius:8px;background:${_pw[0][0]};color:#fff">⚠ 짝 ${_pw.length}</span>`:'';
-    const blocksS=_sxFoldSec('strat','entry',_onCnt(maRowNc+maRowAx+entryRowS+sWays),maRowMa+maRowNc+maRowSig+maRowAx+entryRowS+sWays)   /* [S1907] 🧩 덩어리 접기 → 칸 셋(켬 n = 렌더된 ☑ 수 · S1528 셈과 같음) */
+    const blocksS=_sxFoldSec('strat','entry',_onCnt(maRowAx+entryRowS+sWays),maRowMa+maRowSig+maRowAx+entryRowS+sWays) /* [S2003] 🚫 크로스 제외 줄(maRowNc) 뺌 — 전략 조합 셈(_stratBt · _stratSigFor)은 그 값을 안 읽음 · 📈 크로스 탭은 그대로(사용자 2026-12-13 08:37 'B2로 할게') */   /* [S1907] 🧩 덩어리 접기 → 칸 셋(켬 n = 렌더된 ☑ 수 · S1528 셈과 같음) */
       +_sxFoldSec('strat','gate',((sc.rgUp===false||sc.rgDn===false)?1:0)+_sxMslOf(sc).length /* [S1940] 📐 */+(_sxXclOf(sc)?1:0) /* [S1941] 🚫 */+_onCnt(gateRowS),maRg+gateRowS)
       +_sxFoldSec('strat','exit',_onCnt(maRowXc+exitRowS+sPsx)+(sc.swX?1:0)+(_sxTqB(sc)?1:0) /* [S1917] 💰 */+(_sxScB(sc)?1:0)+(_sxTcW(sc)?1:0) /* [S1924] 🛑 · 🛡️ */,maRowXc+exitRowS+sPsx+maSw,_blkWarn+_pairBadge)
       +_pairWarnHtml;   /* [S1680] 접혀 있어도 보인다 */
