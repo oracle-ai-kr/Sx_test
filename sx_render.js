@@ -7273,6 +7273,215 @@ function _turtlePanelHtml(mk, rows, bt){
 }
 // [S1923] 아래 설명 접기(사용자 2026-11-11 11:23 '하단에 설명란은 너무 길어서 그런데 전체접기로 부탁해' · 네 탭 모두) — S1880 접기 도우미(_sxFold · _SXF · 세션 동안 기억 · ▶ / ▼ · 펼치기 / 접기) 그대로 · 기본 접힘
 //   열쇠 nt_{탭}(🐢 turtle · 🎯 ict · 🚦 st · ⚓ sr) · 머리 한 줄 '📏 설명 · 잰 결과' · 펼치면 설명 글 글자 그대로 · 계산 · 판정 · 저장 무변경
+// [S2006] 📖 칩 사전 — 단기 매매 카드 여섯 탭 맨 아래(📏 설명 앞) 접기 하나 · 칩마다 이름 · 한 줄 뜻 · 켬/끔 · 다섯 묶음 · 자주 묻는 것(사용자 2026-12-14 10:46 tika.im '제안대로 할게' · 11:24 시안 '제안대로 해줘')
+//   [S2006] 뜻 = 그 칩의 앱 글(칩 설명 title · 켬 글 · 📏 설명)을 한 줄로 줄임(출처 표 offline/s2006/dict_spec.json) · 이름 = S2004 칩 이름표 · 셈 · 저장 · 판정 · 다른 칸 안 바꿈 · 읽기 도움 · 판정 아님
+//   [S2006] 줄 꼴 [묶음 e 진입 · g 게이트 · x 청산 · z 크기 · o 그 밖, 이름, 뜻, 켬/끔 키('' 안 보임 · 't:' = 📈 크로스 설정 · 숫자 > 0 = 켬), 실험 칩]
+const _SX_DICT_B={ e:['🟢 진입','#16a34a',''], g:['🚧 게이트','#7c3aed',' — 켠 것이 모두 맞아야 새 진입'], x:['🔴 청산','#e8365a',' — 먼저 닿는 쪽으로 끝'], z:['💼 크기','#2563eb',''], o:['⚙️ 그 밖','var(--text3)',''] };   // [S2006]
+const _SX_DICT_C={   // 여섯 탭 공통 줄(🧩 = 🐢 🎯 🚦 ⚓ · 📈 은 🧩 보조 거름 · 🧪 은 없음)   // [S2006]
+  g:[   // [S2006]
+    ["g","🧭 진입 구간","📈 상승구간 · 📉 하락구간 중 켜진 구간에서만 새 진입 · 둘 다 켜짐 = 거르지 않음 · 상승구간 = 상승장 + 횡보 · 상승권 · 판단 = 신호 봉","",0],   // [S2006]
+    ["g","📐 이평 기울기","20 · 60 · 120 · 200선 기울기(지금 − 3봉 전)가 고른 쪽(↗ 또는 ↘)일 때만 새 진입 · 여럿 켜면 모두 맞아야 함","",0],   // [S2006]
+    ["g","🚫 열외 종목","켜면 이 종목 거래가 N건 이상 · 적중률 W% 미만 · 복리 R% 이하일 때 새 진입 안 함(시즌2 열외 규칙 기본 10건 · 50% · −10%와 같음)","",0],   // [S2006]
+  ],   // [S2006]
+  x:[   // [S2006]
+    ["x","💰 TP 청산","켜면 목표 = 기준(진입가 또는 N봉 최저가) + 폭 · 들고 있는 동안 종가가 목표 이상이면 그 봉 종가에 팜","",1],   // [S2006]
+    ["x","🛑 SL 청산","켜면 손절가 = 기준(진입가 또는 N봉 최저가) − 폭 · 기본은 장중 저가가 닿으면 그 가격(갭이면 시가) · 종가 마감을 고르면 종가 ≤ 손절가인 봉 종가","",1],   // [S2006]
+    ["x","🛡️ 트레일 청산","켜면 선 = 진입 뒤 최고 종가 − 폭 · 종가가 선 이하면 그 봉 종가에 팜 · 그 탭 🛡️ 칩과 따로","",1],   // [S2006]
+    ["x","📉 추세전환 청산","HH 확정 · LH 확정 · HL 이탈 중 고른 신호가 뜬 봉 종가에 팜 · 스윙은 N봉 뒤 확정 · 진입 판단 봉에선 안 팜","",1],   // [S2006]
+  ],   // [S2006]
+  z:[   // [S2006]
+    ["z","💼 손익비 · 수량","지금 봉 종가에 샀다면 손절 · 목표 · 손익비와 계좌 · 위험 %에 맞는 수량을 셈 · 참고 줄 · 이 탭 BT 결과와 따로","",0],   // [S2006]
+  ],   // [S2006]
+  o:[   // [S2006]
+    ["o","🖼️ 청산 그림","이 종목 최근 60봉에 지금 설정의 진입 ▲ · 청산 사유 · 청산선을 그림 · 읽기 도움","",0],   // [S2006]
+    ["o","⚙️ 설정 · 📂 불러오기","⚙️ = 이 탭 설정(KR · US · 코인 · 지금 봉)을 파일로 내려받기 · 📂 = 그 파일을 불러옴(바뀌는 칸을 먼저 보이고 넣기 전 지금 설정을 받아 둠)","",0],   // [S2006]
+  ],   // [S2006]
+  ax:[   // [S2006]
+    ["g","🧩 보조 재료","고른 재료(풀차트와 같은 계산 · TV 기본 입력)가 모두 매수 쪽일 때만 새 진입 · 다 끔 = 거르지 않음 · 고를 수 있는 재료는 탭마다 다름","",0],   // [S2006]
+  ],   // [S2006]
+  axc:[   // [S2006]
+    ["g","🧩 보조 거름","고른 재료가 모두 매수 쪽일 때만 새 진입(조건 · MA · TRIX · SMI 진입 모두에 걸림) · 청산 스위치를 켜면 들고 있는 동안 하나라도(또는 전부) 매도 쪽인 봉 종가에 팜","",0],   // [S2006]
+  ],   // [S2006]
+};   // [S2006]
+const _SX_DICT={   // 탭 고유 줄(카드 칸 차례)   // [S2006]
+  cross:[   // [S2006]
+    ["e","단기MA × 장기MA","단기 이평이 장기 이평을 위로 뚫으면(골든) 매수 · 아래로 뚫으면(데드) 팜","",0],   // [S2006]
+    ["e","🚫 크로스 제외(재료만)","크로스 없이 🧪 재료만으로 진입 · 청산(매수 재료 N개 이상 = 진입 · 매도 재료 N개 이상 = 청산)","t:noCrossB",0],   // [S2006]
+    ["e","신호창","골든크로스가 이 봉수 안에 있으면 상태줄이 진입 신호로 뜸 · 지나면 신호창 지남","",0],   // [S2006]
+    ["e","크로스 축","🧬 TRIX · 🎚️ 스토캐스틱 모멘텀 · 🌊 WaveTrend · 📶 TSI — 크로스 판정 축을 이평 대신 그 선 × 시그널로 바꿈 · 방식은 같음","",0],   // [S2006]
+    ["e","〰️ 볼린저","골든 · 데드 대신 고른 볼린저 선을 위로 돌파하면 진입 · 고른 청산(진입선 이탈 · 사다리 · 중앙선) · 과열 · 폭락은 새 진입 금지","",1],   // [S2006]
+    ["e","⏭️ 다음봉 시가진입","신호 봉 다음 봉 시가로 진입 · 끄면 신호 봉 종가 · 청산은 종가 기준","t:nextOpen",0],   // [S2006]
+    ["e","🔄 정배열 재진입","청산 뒤 정배열이 이어지는 중 재진입 쌍 골든크로스 + 매도 조건 해제 + 매수 조건 재충족이면 다시 삼","t:reentry",0],   // [S2006]
+    ["e","📈 기울기 조기진입","단기MA 가 위로 꺾일 때 골든크로스 전에 먼저 진입(📊 와 OR)","t:entrySlope",1],   // [S2006]
+    ["e","📊 rsiGc 조기진입","RSI &gt; 시그널일 때도 먼저 진입(📈 와 OR)","t:entryRsi",1],   // [S2006]
+    ["e","✓ 확인봉","조기진입(📈 · 📊)을 켰을 때만 보임 · 켜면 전환 봉 종가가 단기MA 위일 때만 진입(노이즈 거름) · 끄면 전환 즉시 진입","t:entryConfirm",0],   // [S2006]
+    ["e","🔮 크로스 선행","kNN 이 곧 교차할 모양이라 보면 lead 봉 먼저 진입 · 교차가 안 오면 손절","t:predict",1],   // [S2006]
+    ["g","🧪 재료 조건","빔서치 어휘 재료 중 고른 매수 조건 · 매도 조건(진입봉 기준) — 매수 쪽은 진입에 · 매도 쪽은 청산에","",0],   // [S2006]
+    ["x","청산 크로스 분리","진입은 위 쌍 골든 · 청산은 따로 정한 쌍 데드크로스(예: 진입 5×60 → 청산 5×9) · 끄면 같은 쌍","t:xCross",0],   // [S2006]
+    ["x","⚡ MA 조기청산","종가가 단기MA 아래로 내려가면 팜","t:earlyMa5",1],   // [S2006]
+    ["x","📉 기울기 청산","단기MA 가 아래로 꺾이면 팜","t:earlySlope",1],   // [S2006]
+    ["x","🛡️ 재앙손절","종가 ≤ 진입가 − N × 진입 ATR 이면 팜 · 폭락 바닥만 막는 넓은 손절","t:disSl",0],   // [S2006]
+    ["x","🛡️ 이중ATR","📈 크로스 탭 전용 ATR 청산 묶음 · 켜야 아래 🔴 SL_ATR · 📉 트레일ATR · 🏹 TP_ATR 다리가 돎(🧪 전략 조합 탭과 따로)","t:xAtr2",0],   // [S2006]
+    ["x","🔴 SL_ATR","종가 ≤ 진입가 − 배수 × 진입 ATR 이면 팜","t:xSlOn",0],   // [S2006]
+    ["x","📉 트레일ATR","종가 ≤ 최고가 − 배수 × 진입 ATR 이면 팜 · ⤒ 장중 고가 = 최고점을 그 봉 고가로","t:xTrOn",0],   // [S2006]
+    ["x","🏹 TP_ATR","종가 − 진입가 ≥ 배수 × 진입 ATR 이면 팜 · 📅 구간별 = 배수를 진입 봉 월봉 구간으로","t:xTpOn",0],   // [S2006]
+    ["o","💸 수수료","왕복 마찰(수수료 + 세금 근사)을 청산 거래마다 %p 빼서 셈 · 보유 중 평가는 안 뺌 · 🧪 전략 조합 탭과 같은 값","",0],   // [S2006]
+  ],   // [S2006]
+  strat:[   // [S2006]
+    ["e","단기MA × 장기MA","📈 크로스 · 🔄 재진입이 쓰는 이평 쌍(📈 크로스 탭과 같은 값)","",0],   // [S2006]
+    ["e","신호창","골든크로스가 이 봉수 안에 있으면 상태줄이 진입 신호로 뜸","",0],   // [S2006]
+    ["e","크로스 축","🧬 TRIX · 🎚️ 스토캐스틱 모멘텀 · 🌊 WaveTrend · 📶 TSI — 크로스 판정 축을 그 선 × 시그널로 바꿈","",0],   // [S2006]
+    ["e","📈 크로스","MA 골든크로스 진입(위 MA 쌍) · 🔲 3×3 을 켜면 상승장만","cross",0],   // [S2006]
+    ["e","🔻 역배 real","역배열 봉에서 deadcat-real 레시피가 뜨면 진입","dc",0],   // [S2006]
+    ["e","🟢 정배 real","정배열 봉에서 pullback-real 레시피가 뜨면 진입","pb",0],   // [S2006]
+    ["e","🧩 칸 real","칸 사다리 real 규칙(k ≥ k*)이 뜨면 진입","cell",0],   // [S2006]
+    ["e","🌀 BB회귀","횡보장(60 · 120 · 200 혼조) + 볼밴 하단(%B ≤ 0.2) + 20MA 이격 −8% 이하에서 평균회귀 진입 · 진입 방식(바로 · 첫 반등 봉 · PSAR 상승 전환)과 청산(%B · 봉 캡)은 🌀 묶음에서","bb",0],   // [S2006]
+    ["e","🔊 bullVol","하락장에서 강한 거래량 폭증 봉에 진입 · 다른 진입원이 없을 때만 · 국면 · 거래량 문턱은 🔊 묶음에서","t:bullVol",0],   // [S2006]
+    ["e","🔮 kNN","크로스 임박 1 ~ 2봉 먼저 진입 · 조기 청산 · 실패 시 손절 · 📈 크로스 켰을 때만","t:predict",1],   // [S2006]
+    ["e","⏭️ 다음봉 시가","켜면 신호 다음 봉 시가 진입(마지막 봉 신호 = 내일 매수 예정) · 끄면 신호 봉 종가","t:nextOpen",0],   // [S2006]
+    ["e","🔄 정배열 재진입","📈 크로스 탭과 같은 규칙 — 청산 뒤 정배열이 이어지는 중 재진입 쌍 골든크로스면 다시 진입 · 📈 크로스 켰을 때만","t:reentry",0],   // [S2006]
+    ["g","🔲 3×3 라우팅","켜면 📈 크로스 · 🟢 정배 = 상승장만 · 🔻 역배 = 하락장만 · 다른 진입원은 국면과 무관","grid3",0],   // [S2006]
+    ["g","📐 60MA기울기","60MA 가 10봉 전보다 높을 때만 📈 크로스 · 🔄 재진입 허용","coinSlope",0],   // [S2006]
+    ["g","📏 MA 게이트","단기 MA &gt; 장기 MA 상태일 때만 📈 크로스 · 🔄 재진입 허용(교차가 아니라 상태)","maTrGate",0],   // [S2006]
+    ["g","🧬 TRIX 게이트","TRIX &gt; 시그널 상태일 때만 📈 크로스 · 🔄 재진입 허용","trixTrGate",0],   // [S2006]
+    ["g","〽️ EMA 게이트","단기 EMA &gt; 장기 EMA 상태일 때만 📈 크로스 · 🔄 재진입 허용","emTrGate",0],   // [S2006]
+    ["g","⚖️ 혼재 차단","같은 봉에 fake 가 함께 뜨면 레시피 진입을 건너뜀(시즌2 votes 방식)","pure",0],   // [S2006]
+    ["g","📅 월봉게이트","월봉(일봉을 달로 묶음) MA5 &gt; MA20 일 때만 📈 크로스 · 🔄 재진입 허용","mGate",0],   // [S2006]
+    ["g","🔵 PSAR 게이트","PSAR 상승 중 · 하락 중 각각 ⛔ 켠 진입 · 청산 칸을 그 구간에서 막음 · 가속 · 최대는 이 게이트 값","psarG",0],   // [S2006]
+    ["g","Σ발동≥K","역배 · 정배 real 이 한 봉에 K개 이상 함께 떠야 진입(누를 때마다 1 → 2 → 3)","",0],   // [S2006]
+    ["x","청산 크로스 분리","진입은 위 쌍 골든 · 청산은 따로 정한 쌍 데드크로스 · 끄면 같은 쌍","t:xCross",0],   // [S2006]
+    ["x","데드크로스","MA 데드크로스(분리 쌍)에 팜 · 유예 = 진입 뒤 N봉은 데드크로스 청산만 보류","exDead",0],   // [S2006]
+    ["x","🔗 데드=크로스만","데드크로스 청산을 📈 크로스 · 🔄 재진입 포지션에만 걺","exDeadX",0],   // [S2006]
+    ["x","가짜반등","pb · dc fake 레시피가 뜨면 팜","exFake",0],   // [S2006]
+    ["x","⛔ 칸 down","칸 down 규칙이 뜨면 팜 + 그 봉 새 진입 막음(🌀 BB회귀는 진입 막기에서 뺌)","exDown",0],   // [S2006]
+    ["x","🧩 칸 fake","칸 fake 규칙이 뜨면 팜 · 진입은 안 막음","exCellFake",0],   // [S2006]
+    ["x","⚡ MA컷","종가가 진입 쌍 단기MA 아래로 내려가면 📈 크로스 계열 포지션을 팜","exMa5",0],   // [S2006]
+    ["x","🚪 출구 분할","200선 위(상승장 · 횡보 · 상승권) = 데드크로스만 · 그 밖 국면 = ATR 만","xSplit",0],   // [S2006]
+    ["x","⏱ N봉컷","진입 뒤 N봉이 지나면 무조건 팜(1 ~ 60 · 🌀 BB회귀는 자체 캡)","exNBars",0],   // [S2006]
+    ["x","🛡️ 이중ATR","max(진입가 − 2×ATR, 최고가 − 3×ATR) 아래 종가면 팜(시즌2 이식) · 아래 🛑 SL_ATR · 📉 트레일ATR 다리 묶음","t:atr2",0],   // [S2006]
+    ["x","🛑 SL_ATR","종가 ≤ 진입가 − 배수 × 진입 ATR 이면 팜 · 🛡️ 이중ATR 이 꺼지면 안 씀","slOn",0],   // [S2006]
+    ["x","📉 트레일ATR","종가 ≤ 최고가 − 배수 × 진입 ATR 이면 팜 · 무장 = 최고가가 진입가 + 값 × ATR 을 넘은 뒤 · ⤒ 장중 고가 = 최고점을 그 봉 고가로","trOn",0],   // [S2006]
+    ["x","📅 구간별 배수","🛑 · 📉 · 🏹 배수를 진입 신호 봉의 월봉 구간(상승 · 하락 · 혼조)으로 정해 청산까지 고정 · 빈 칸은 단일 배수","",0],   // [S2006]
+    ["x","🏹 TP_ATR","종가 − 진입가 ≥ 배수 × 진입 ATR 이면 팜 · 🛡️ 이중ATR 을 꺼도 단독 작동","tpAtrOn",0],   // [S2006]
+    ["x","⬛ 3×3판 출구게이트","장기축(60 · 120 · 200) 정배 = 데드크로스만 · 혼재 · 역배 = 이중ATR 만 · 전일 봉 기준","xGate3",0],   // [S2006]
+    ["x","🛑 SL급락","당일 봉 하락률(종가 ÷ 시가 − 1) ≤ −N% 면 팜 · 진입가를 안 봄","slPctOn",0],   // [S2006]
+    ["x","🚀 TP급등","당일 봉 오름(종가 ÷ 시가 − 1)이 값 % 이상이면 팜","tpPctOn",0],   // [S2006]
+    ["x","🎯 TP고정","종가가 진입가보다 N% 이상 오르면 팜 · 📅 월봉 MA5&lt;20만 = 월봉 MA5 &lt; MA20 인 봉에서만","tpFixOn",0],   // [S2006]
+    ["x","🔵 PSAR 하락청산","보유 중 PSAR 하락(점이 캔들 위) 봉 종가에 팜(🌀 BB회귀 포지션은 뺌)","psarX",0],   // [S2006]
+    ["o","프리셋","🧬 TRIX모드 · 🎚️ Stoch모드 · 📊 MA스윙 · 📊 MA단타 · 🧰 일반모드 — 정해 둔 칩 세트를 한 번에 넣음","",0],   // [S2006]
+    ["o","💸 수수료","왕복 마찰(수수료 + 세금 근사)을 청산 거래마다 %p 빼서 셈 · 보유 중 평가는 안 뺌","fee",0],   // [S2006]
+  ],   // [S2006]
+  turtle:[   // [S2006]
+    ["e","진입 신호","진입을 무엇으로 볼지 고름 — 📏 N봉 선(아래 🐢 진입 줄) · 🕯️ WSB ▲ · 📐 돌파 뒤 눌림","",0],   // [S2006]
+    ["e","🐢 진입","종가가 직전 N봉 최고가를 넘으면 매수(돌파 · 원조) · 눌러 바꾸면 직전 N봉 최저가 아래로 내려가면 매수(이탈) · 오늘 봉은 빼고 셈","",0],   // [S2006]
+    ["e","🕯️ WSB ▲","Wick Sequence Breakout — 꼬리 봉이 모인 상자를 종가가 위로 뚫고 매수 몫(어림) ≥ 매도 몫이면 그 봉 종가에 매수(다음봉 시가를 켜면 다음 봉 시가) · 건너뛰기 · 실패방지 없음 · 원본 TP/SL 은 안 씀","",1],   // [S2006]
+    ["e","📐 돌파 뒤 눌림","20봉 최고가 양봉 돌파(상승 추세) 뒤 바로 안 사고, 다리의 38.2% 까지 눌렸다가 EMA21 아래를 다녀와 다시 위로 양봉 마감하면 그 봉 종가에 매수 · 40봉 안에 안 오면 풀림(Strong Pullback Signals)","",1],   // [S2006]
+    ["e","🪢 이중 진입","진입선을 하나 더 — 위 진입선과 진입2 중 먼저 닿는 쪽에서 매수(예: 20봉 돌파 + 20봉 이탈 = 양쪽) · 건너뛰기 · 실패방지 없음","de",0],   // [S2006]
+    ["e","다음봉 시가 진입","켜면 신호 다음 봉 시가에 매수 · 끄면 신호 봉 종가(원조)","nextOpen",0],   // [S2006]
+    ["e","건너뛰기 · 실패방지","직전 돌파가 이익이었으면 다음 돌파는 건너뜀(원조 System 1) · 대신 실패방지 N봉 돌파는 삼 · 건너뛴 돌파도 가상으로 따라가 다음 판정에 씀","skip",0],   // [S2006]
+    ["g","🧭 일 국면 칩","MA · TRIX · EMA · SMI · MACD · PSAR — 진입 쌍 골든 ~ 청산 쌍 데드 사이(PSAR 은 상승일 때)에서만 진입 · 국면이 끝나는 봉 종가에 청산 · 켠 것은 모두 AND","",0],   // [S2006]
+    ["g","📆 🗓️ 주 · 월 국면","같은 국면 칩을 주봉 · 월봉으로 셈 · 이번 주 · 월은 그 봉 종가까지(앞을 안 봄) · 켠 것은 모두 AND","",0],   // [S2006]
+    ["g","🔀 국면 밖 교차","켠 국면 칩이 국면 밖이라 할 때 막지 않고 따로 정한 N봉 방식으로 매수 · 그렇게 산 건 국면 밖 청산선 · 손절로 나감","xo",0],   // [S2006]
+    ["g","🚧 주·월 밖","켜면 주 · 월 국면이 하나라도 밖일 때 🔀 로도 안 삼 · 끄면 주 · 월 밖에도 🔀 로 삼","xoHtf",0],   // [S2006]
+    ["g","🎚️ %K&gt;%D·%K≥값","SMI %K 가 %D 위이고 값 이상인 신호 봉에서만 매수 · 청산엔 안 걸림","sk",0],   // [S2006]
+    ["g","📐 ADX","신호 봉 ADX 가 값 이상일 때만 매수 · +DI&gt;−DI 를 켜면 상승 쪽 추세일 때만","ax",0],   // [S2006]
+    ["g","📏 장기선 위","신호 봉 종가가 N봉 단순이평 위일 때만 매수(기본 200봉)","lt",0],   // [S2006]
+    ["g","🔊 돌파 거래량","신호 봉 거래량 ≥ 직전 N봉 평균 × 배수일 때만 매수","vb",0],   // [S2006]
+    ["g","🗜️ 변동성 수축","직전 N봉 안(신호 봉 포함)에 볼린저(20 · 2)가 켈트너(20 · 1.5) 안에 든 봉(스퀴즈)이 있었을 때만 매수","vc",0],   // [S2006]
+    ["g","🧪 재료 조건","📈 크로스 탭 🧪 재료 조건 그대로 — 매수 재료 N개 이상일 때만 진입 · 매도 재료 N개 이상이면 그 봉 종가에 청산","xm",0],   // [S2006]
+    ["x","청산 신호","청산을 무엇으로 볼지 고름 — 📏 N봉 선(아래 청산 줄) · 🕯️ WSB ▼ · 둘 중 먼저","",0],   // [S2006]
+    ["x","청산","종가가 직전 N봉 최저가 아래면 팜(원조) · 눌러 바꾸면 직전 N봉 최고가 위로 넘으면 팜(반등 익절) · 오늘 봉은 빼고 셈","",0],   // [S2006]
+    ["x","🕯️ WSB ▼","WSB SELL(숏) 신호를 청산 신호로만 씀","",1],   // [S2006]
+    ["x","🪢 이중 청산","청산선을 하나 더 — 두 청산선 중 먼저 닿는 쪽 봉 종가에 팜(예: 10봉 이탈 + 10봉 돌파 = 양쪽)","dx",0],   // [S2006]
+    ["x","🪜 추세선 트레일","진입 뒤 확정된 지그재그 저점이 앞 저점보다 높으면 두 저점을 이은 선(올리기만) · 종가가 선 아래로 마감하면 그 봉 종가에 팜 · 더하기 = 청산선에 하나 더 · 바꾸기 = 청산선 대신","",1],   // [S2006]
+    ["x","🛑 손절","진입가 − 배수×N 에 장중 저가가 닿으면 그 가격(갭 하락이면 시가) · 0 = 끔","stopMult",0],   // [S2006]
+    ["x","🛡️ 트레일링","산 뒤 최고 종가 − 배수×N 아래로 종가가 떨어지면 그 봉 종가에 팜(이중ATR 의 두 번째 다리)","trl",0],   // [S2006]
+    ["x","⏱ N봉컷","들고 있은 지 N봉이 되는 봉 종가에 팜","nb",0],   // [S2006]
+    ["x","🚀 TP급등","종가가 기준(당일 시가 또는 진입가)보다 값 % 이상 오르면 그 봉 종가에 팜","tpPctOn",0],   // [S2006]
+    ["x","🏹 TP_ATR","종가 − 진입가 ≥ 배수×N 이면 그 봉 종가에 팜","tpAtrOn",0],   // [S2006]
+    ["x","🎯 TP고정","종가가 진입가보다 값 % 이상 오르면 그 봉 종가에 팜","tpFixOn",0],   // [S2006]
+    ["z","🧱 피라미딩","보유 중 종가 ≥ 마지막 매수가 + 간격×N 이면 한 유닛 더 삼(최대 M유닛 · 원조 불타기를 종가 판단으로)","py",1],   // [S2006]
+    ["z","💼 수량","전액 = 한 번에 자산 100% · 1% 위험 = 한 유닛이 1N 움직이면 자산 R% 가 되게 크기(합계 100% 넘게는 안 삼)","",1],   // [S2006]
+    ["o","N = TR 봉 평균","N = 진폭(TR)의 봉 평균 · 🛑 손절 · 🛡️ 트레일링 · 🏹 TP_ATR 이 쓰는 자","",0],   // [S2006]
+  ],   // [S2006]
+  ict:[   // [S2006]
+    ["e","셋업","FVG 되돌림 · 오더블록 · 반전 · 이어감 · SSL 스윕 중 하나 · 스윙 = 좌우 3봉 프랙탈(3봉 뒤 확정) · 돌파 · 깸은 종가","",0],   // [S2006]
+    ["e","FVG 되돌림","상승 FVG(1번 봉 고가 &lt; 3번 봉 저가 · 2번 양봉)가 생기면 그 구역에 지정가 매수 · 30봉 안 첫 닿음","",0],   // [S2006]
+    ["e","오더블록","종가로 마지막 스윙 고점을 넘으면(BOS) 직전 20봉 안 마지막 음봉 고가에 지정가 매수 · 30봉 안","",0],   // [S2006]
+    ["e","반전","남은 스윙 저점을 꼬리로 깨고 종가는 위(스윕) → 20봉 안 고점 돌파(CHoCH) → 그 사이 최근 FVG 위 끝에 지정가 · CHoCH 전에 스윕 저점이 깨지면 무효","",0],   // [S2006]
+    ["e","이어감","저점이 높아지는 중 고점 돌파(BOS) → 그 파동 안 최근 FVG 위 끝에 지정가 · 30봉 안 · 닿기 전에 종가가 파동 바닥 아래면 취소","",0],   // [S2006]
+    ["e","SSL 스윕","저가가 가장 최근 스윙 저점 아래로 내려갔다가 종가는 그 위면 그 봉 종가에 매수 · 지정가 없음","",0],   // [S2006]
+    ["e","🧪 실험 셋업","터틀 수프 · 유니콘 · 주다스 · PO3 — 외부 원본 기계를 옮긴 셋업 · 원본 청산 고정(탭의 손절 · 익절 · 보유 칸은 안 씀) · 매수만","",1],   // [S2006]
+    ["e","✅ 진입 전 체크","① 스윕 후 저점 위 마감 · ② FVG 형성 · ③ 전고점 돌파 · ④ 장대 캔들 · 🔢 스윕 먼저 — 켠 것이 모두 맞을 때만 주문 · 다 끄면 지금과 같음","",0],   // [S2006]
+    ["e","방식","FVG 지정가를 위 끝 또는 50%(가운데)에 걺","",0],   // [S2006]
+    ["e","디스카운트(0.5 아래)만","이어감 셋업에서 지정가가 파동 바닥 ~ 최고가의 절반 아래일 때만 체결","disc",0],   // [S2006]
+    ["x","손절","셋업마다 정한 구조 자리(FVG 1번 봉 저가 · 오더블록 봉 저가 · 스윕 저점 · 파동 바닥 등)에 장중 저가가 닿으면 팜 · 위험 R 의 자","",0],   // [S2006]
+    ["x","익절","목표 = 체결가 + 위험 × R(또는 파동 고점 · BSL)에 고가가 닿으면 팜","",0],   // [S2006]
+    ["x","최대 보유","그 봉 수까지 안 닿으면 그 봉 종가에 팜","",0],   // [S2006]
+    ["x","익절 · 손절 · N봉 청산 칩","끄면 그 청산으로 안 팜 · 손절을 꺼도(본전 · 트레일 포함) 위험 R 셈 · 위험 범위 거름에는 씀","",0],   // [S2006]
+    ["x","1R 절반 익절 + 트레일","1R(체결가 + 위험)에 처음 닿으면 절반을 팔고 손절을 본전으로 · 나머지는 진입 뒤 최고 종가 − 2 × ATR14 로 올리는 손절 또는 최대 보유에서 팜","xt",0],   // [S2006]
+  ],   // [S2006]
+  st:[   // [S2006]
+    ["e","방식","눌림목 · 뒤집힘 · 🕯️ HA 전환 · 🧱 렌코 전환 중 하나 · 슈퍼트렌드 초록 구간에서만 삼","",0],   // [S2006]
+    ["e","눌림목","슈퍼트렌드 초록인 동안 종가가 VWAP 아래로 내려왔다가 다시 VWAP 위로 마감하면 그 종가에 매수 · VWAP = 이번 초록 구간 시작부터","",0],   // [S2006]
+    ["e","뒤집힘","슈퍼트렌드가 빨강 → 초록으로 바뀐 봉 종가에 매수","",0],   // [S2006]
+    ["e","🕯️ HA 전환","초록인 동안 하이킨아시가 음봉에서 양봉으로 바뀐 봉 종가에 매수 · 빨간 구간에선 안 삼","",1],   // [S2006]
+    ["e","🧱 렌코 전환","초록인 동안 렌코 벽돌이 내림에서 오름으로 바뀐 봉 종가에 매수(이중 필터 ▲ 면 그 봉 HA 도 양봉) · 벽돌 = 봉마다 ATR","",1],   // [S2006]
+    ["e","슈퍼트렌드","ATR 기간 × 배수 · 리셋 = 이 시장 기본 · 고전 식은 10 × 3(TV Supertrend)","",0],   // [S2006]
+    ["e","🕯️ HA · 🧱 렌코 칸","HA 기준(양봉 · 아래꼬리 없는 강한 양봉) · 렌코 기준(벽돌 오름 · 이중 필터 ▲) · 벽돌 ATR 기간 — 진입 방식 · 🧩 공통","",0],   // [S2006]
+    ["x","빨간색 전환","종가가 슈퍼트렌드 선 아래로 마감한 봉 종가에 팜","",0],   // [S2006]
+    ["x","1차 익절","켜면 진입 다음 봉부터 고가가 앞 봉 VWAP + 1σ 에 닿고 그 값이 진입가 위면 절반을 그 가격에 팜 · 나머지는 빨간색 전환","tp1",0],   // [S2006]
+    ["x","🕯️ HA 음봉 전환","HA 가 양봉 쪽이다가 음봉(또는 위꼬리 없는 강한 음봉)으로 바뀐 봉 종가에 팜","hkX",1],   // [S2006]
+    ["x","🧱 렌코 내림 전환","렌코 벽돌이 오름이다가 내림으로(또는 이중 필터 ▼) 바뀐 봉 종가에 팜","rkX",1],   // [S2006]
+    ["x","⏱ N봉컷","들고 있은 지 N봉이 되는 봉 종가에 팜","nb",0],   // [S2006]
+    ["x","🏹 TP_ATR","종가 − 진입가 ≥ 배수 × 진입 봉 ATR(슈퍼트렌드 ATR)이면 그 봉 종가에 팜","tpAtrOn",0],   // [S2006]
+    ["x","🎯 TP고정","종가가 진입가보다 값 % 이상 오르면 그 봉 종가에 팜","tpFixOn",0],   // [S2006]
+  ],   // [S2006]
+  sr:[   // [S2006]
+    ["e","선","거래량 존 · 피벗 · 라운드 넘버 · 🧪 카마릴라 L3 · 📐 추세선 중 하나 · 무장 = 선이 생긴 뒤 종가가 선 + 1 ATR 위로 한 번 마감해야 지정가가 걸림 · 체결 = min(시가, 선)","",0],   // [S2006]
+    ["e","거래량 존","프랙탈 저점 중 거래량이 앞 20봉 평균의 M배 이상인 봉 → 존 = 그 봉 저가 ~ 몸통 아래 끝 · 지정가 = 존 위 끝 · 첫 터치만 · 종가가 존 아래로 마감하면 끝","",0],   // [S2006]
+    ["e","피벗","앞 기간(일봉 = 지난주) 고 · 저 · 종으로 P · S1 · S2 · 이번 기간에만 · 세 선 각각 첫 터치","",0],   // [S2006]
+    ["e","라운드 넘버","앞 봉 종가 아래 가장 가까운 라운드 넘버(단위 = 자릿수의 절반) · 닿을 때마다 다시 무장","",0],   // [S2006]
+    ["e","🧪 카마릴라 L3","앞 묶음 고 · 저 · 종으로 L3 · H3 · L4 · 이번 묶음 첫 저가 ≤ L3 에 지정가 체결 · 무장 없음 · 한 묶음 한 번 · 청산 = 🛑 L4 · 🏁 H3 · 묶음 끝 종가","",1],   // [S2006]
+    ["e","📐 추세선","종가가 마지막 하락추세선 위로 마감한 봉 종가에 매수 · 선 = TBT · 이어 긋기 · 지그재그 중 고름","",1],   // [S2006]
+    ["g","📏 MA200 오름 거름","카마릴라 — 앞 봉에서 MA200 이 5봉 전보다 높고 종가가 MA200 위일 때만 지정가를 걺","cmMa",0],   // [S2006]
+    ["x","손절","체결가 − 배수 × ATR14(체결 전 봉)에 장중 저가가 닿으면 그 가격(갭이면 시가) · 체결 봉에도 걸림","",0],   // [S2006]
+    ["x","익절","목표 = 체결가 + 위험 × R · 같은 봉에 둘 다면 손절 먼저","",0],   // [S2006]
+    ["x","최대 보유","끝까지 안 닿으면 그 봉 종가에 팜","",0],   // [S2006]
+    ["x","익절 · 손절 · N봉 청산 칩","끄면 그 청산으로 안 팜 · 🎯 ICT 와 같은 칩","",0],   // [S2006]
+    ["x","🛡️ 트레일링","산 뒤 최고 종가 − 배수 × ATR14 아래로 종가가 내려가면 그 봉 종가에 팜(🐢 터틀 🛡️ 와 같은 식)","trl",0],   // [S2006]
+    ["x","타겟","📐 추세선 — 익절 = 신호 봉 고가 + n × D · 손절 = 신호 봉 저가 − D · D = min(3 × ATR30, 종가 3%)","",0],   // [S2006]
+    ["x","🪜 추세선 트레일","📐 추세선 — 켜면 목표 대신 추세선이 청산 · 선 = 진입 뒤 확정된 지그재그 저점이 앞 저점보다 높으면 두 점을 이은 선 · 종가가 선 아래면 팜","",1],   // [S2006]
+    ["x","🔻 상승추세선 이탈","📐 추세선 — 보유 중 종가가 마지막 상승추세선 아래면 그 종가에 팜","tlX",0],   // [S2006]
+    ["o","📦 상자","🧱 막힌 벽 · 🔁 시험 상자 · 🔄 역할 바뀜 — 그림에 표시만 · 진입 · 청산 무변경","",0],   // [S2006]
+  ],   // [S2006]
+};   // [S2006]
+const _SX_DICT_Q=[   // 자주 묻는 것   // [S2006]
+  ["칩을 여럿 켜면?","게이트 칸은 켠 것이 모두 맞아야 새 진입(그리고) · 이미 든 포지션 청산엔 안 걸림 · 청산 칸은 먼저 닿는 쪽에서 팜(또는) · 같은 봉 차례와 예외는 그 줄 글에"],   // [S2006]
+  ["'끄면 무관'은?","그 칩을 끄면 셈에 아무 영향이 없다는 뜻 · 끈 칩의 뜻은 이 사전에서 봄"],   // [S2006]
+  ["'실험 칩 · 안 잰 값'은?","잰 적 없는 칩 · 좋고 나쁨은 칩 하나가 아니라 ⚖️ 배지가 설정 전체를 📌 그냥 들고 있기 · 🎲 무작위 진입과 맞대어 보여 줌"],   // [S2006]
+  ["칸 이름의 '봉'은?","지금 봉 칩 기준(일봉이면 일 · 60분이면 60분)"],   // [S2006]
+  ["저장 · 옮기기는?","시장 · 봉마다 이 탭 저장소에 따로 · ⚙️ 설정 = 파일로 내려받기 · 📂 불러오기 = 바뀌는 칸을 먼저 보이고 넣기 전 지금 설정을 받아 둠"],   // [S2006]
+];   // [S2006]
+function _sxDictList(tab){ const L=_SX_DICT[tab]; if(!L) return null; const C=_SX_DICT_C, out=[];   // [S2006] 카드 칸 차례 — 진입 · (공통 게이트 → 탭 게이트) · (탭 청산 → 공통 청산) · (탭 크기 → 💼) · (탭 그 밖 → 공통 그 밖)
+  const cg=C.g.concat((tab==='cross')?C.axc:((tab==='strat')?[]:C.ax));   // [S2006]
+  ['e','g','x','z','o'].forEach(function(b){ const own=L.filter(function(r){ return r[0]===b; });   // [S2006]
+    const add=(b==='g')?cg.concat(own):((b==='x')?own.concat(C.x):((b==='z')?own.concat(C.z):((b==='o')?own.concat(C.o):own)));   // [S2006]
+    add.forEach(function(r){ out.push(r); }); });   // [S2006]
+  return out; }   // [S2006]
+function _sxDictOn(tab, mk, k){ if(!k) return null;   // [S2006] 켬/끔 — 그 탭 지금 봉 설정(📈 크로스 키 = _trendCfg) · 숫자 > 0 = 켬 · 못 읽으면 null(안 보임)
+  try{ const t=(k.indexOf('t:')===0), key=t?k.slice(2):k, c=t?_trendCfg(mk):_sxTab2Cfg(tab, mk); if(!c || typeof c!=='object') return null; const v=c[key]; return (typeof v==='number')?(v>0):!!v; }catch(_){ return null; } }   // [S2006]
+function _sxDictFold(tab, mk){ const L=_sxDictList(tab); if(!L) return '';   // [S2006] 📖 칩 사전 접기(처음 접힘 · 세션 동안 기억 = _sxFold · 열쇠 dc_탭)
+  const B=_SX_DICT_B; let body='<div data-dict-body="'+tab+'" style="padding:6px 4px 2px">';   // [S2006]
+  ['e','g','x','z','o'].forEach(function(b){ const R=L.filter(function(r){ return r[0]===b; }); if(!R.length) return;   // [S2006]
+    body+='<div data-dict-grp="'+b+'" style="font-size:10px;font-weight:800;color:'+B[b][1]+';margin:8px 0 3px">'+B[b][0]+B[b][2]+' ('+R.length+')</div>';   // [S2006]
+    R.forEach(function(r){ const on=_sxDictOn(tab, mk, r[3]);   // [S2006]
+      body+='<div data-dict-it="'+b+'" style="display:flex;gap:6px;font-size:9.5px;line-height:1.5;padding:3px 0;border-bottom:1px solid var(--border)"><span data-dict-n="1" style="flex:0 0 104px;font-weight:800;color:var(--text)">'+r[1]+(r[4]?'<span style="display:inline-block;font-size:8px;font-weight:800;padding:0 4px;border-radius:5px;background:#7c3aed14;color:#7c3aed;margin-left:3px;white-space:nowrap">실험 칩</span>':'')+'</span><span data-dict-d="1" style="flex:1;min-width:0;color:var(--text2)">'+r[2]+((on===null)?'':('<span data-dict-on="'+(on?1:0)+'" style="color:var(--text3);font-size:8.5px"> · '+(on?'켬':'끔')+'</span>'))+'</span></div>'; }); });   // [S2006]
+  body+='<div data-dict-faq="1" style="margin-top:8px;padding:7px 8px;background:var(--surface2);border-radius:8px">'+_SX_DICT_Q.map(function(q){ return '<div data-dict-q="1" style="margin:0 0 5px;font-size:9.5px;line-height:1.5;color:var(--text2)"><b style="color:var(--text)">Q '+q[0]+'</b> '+q[1]+'</div>'; }).join('')+'</div>';   // [S2006]
+  body+='<div style="font-size:8.5px;color:var(--text3);line-height:1.5;margin-top:5px">뜻 = 그 칩의 앱 글(칩 설명 · 켬 글 · 📏 설명)을 한 줄로 줄임 · 켬 · 끔 = 이 탭 지금 봉 설정 · 읽기 도움 · 판정 아님 · 성적 주장 없음</div></div>';   // [S2006]
+  const key='dc_'+tab, op=_sxFoldOp(key);   // [S2006]
+  return _sxFold(key, '<div data-dict-head="'+tab+'" style="display:flex;align-items:center;gap:6px;margin-top:8px;padding:7px 9px;background:var(--surface2);border-radius:7px">'+_sxFoldC(op)+'<span style="font-size:10px;font-weight:800;color:var(--text3)">📖 칩 사전 — 이 탭 칩 '+L.length+' · 다섯 묶음 · 자주 묻는 것 '+_SX_DICT_Q.length+'</span>'+_sxFoldT(op)+'</div>', body); }   // [S2006]
+if(typeof window!=='undefined'){ window._sxDictFold=_sxDictFold; window._sxDictList=_sxDictList; }   // [S2006]
 function _sxNoteFold(tab, body){ const k='nt_'+tab, op=_sxFoldOp(k); return _sxFold(k, '<div data-note-head="'+tab+'" style="display:flex;align-items:center;gap:6px;margin-top:8px;padding:7px 9px;background:var(--surface2);border-radius:7px">'+_sxFoldC(op)+'<span style="font-size:10px;font-weight:800;color:var(--text3)">📏 설명 · 잰 결과</span>'+_sxFoldT(op)+'</div>', body); }
 // [S1934] 설명 접기 2(사용자 2026-11-15 08:50 '하단에 설명란 부분은 기본접기로 부탁해 / 카드가 긴거같아서' · 09:25 '1. 같이 접어줘 2. '측정 메모'를 넣어 접는게 나을거 같아') — 🌀 피보 · 🫧 민스키 · 🧪 지그재그 · 🕯️ 캔들 · 차트 읽기 카드 모든 탭
 //   S1880 접기 도우미(_sxFold · _SXF · 세션 동안 기억 · ▶ / ▼) 그대로 · 머리 = 작은 알약(이름 = 무엇이 들었나 · 잰 이야기가 든 글은 '측정 메모') · 기본 접힘 · 열쇠 np_{자리}
@@ -9275,16 +9484,16 @@ function _trendRenderInner(){
   const _engCol=_engHyb?'#7c3aed':(_engRecipe?'#16a34a':'#0ea5e9');
   const engRow=`<div style="margin-bottom:9px;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><span onclick="_sxVib(10);window._trendToggleEngine&&_trendToggleEngine()" title="엔진 전환(탭): 🧪 전략 조합 ↔ 📈 MA 크로스 상세. 구 하이브리드/레시피는 전략 조합의 프리셋으로 재현." style="font-size:10px;font-weight:800;padding:5px 11px;border-radius:14px;border:1px solid;cursor:pointer;background:${_engCol};color:#fff;border-color:${_engCol}">${_engLbl} ⟳</span><span style="font-size:8.5px;color:var(--text3);flex:1;min-width:130px">${_engDesc}</span></div>`;
   if(_trendEngine==='sr'){   // [S1828] ⚓ 지지/저항 — 자기 칸·지금 선·상태줄 + 공통 성과 그리드 + 📦 풀 전체 BT + 측정 주석
-    return head+`<div id="sxTrendBody" style="display:${_trOpen?'block':'none'}" data-loaded="1">`+_trendTabBar('sr')+_srPanelHtml(market, rows, bt)+grid+_srPoolSectionHtml(market)+_srNoteHtml(market)+`</div>`;
+    return head+`<div id="sxTrendBody" style="display:${_trOpen?'block':'none'}" data-loaded="1">`+_trendTabBar('sr')+_srPanelHtml(market, rows, bt)+grid+_srPoolSectionHtml(market)+_sxDictFold('sr', market)/* [S2006] 📖 칩 사전 */+_srNoteHtml(market)+`</div>`;
   }
   if(_trendEngine==='st'){   // [S1827] 🚦 슈퍼트렌드 — 자기 칸·칩·상태줄 + 공통 성과 그리드 + 📦 풀 전체 BT + 측정 주석
-    return head+`<div id="sxTrendBody" style="display:${_trOpen?'block':'none'}" data-loaded="1">`+_trendTabBar('st')+_stPanelHtml(market, rows, bt)+grid+_stPoolSectionHtml(market)+_stNoteHtml(market)+`</div>`;
+    return head+`<div id="sxTrendBody" style="display:${_trOpen?'block':'none'}" data-loaded="1">`+_trendTabBar('st')+_stPanelHtml(market, rows, bt)+grid+_stPoolSectionHtml(market)+_sxDictFold('st', market)/* [S2006] 📖 칩 사전 */+_stNoteHtml(market)+`</div>`;
   }
   if(_trendEngine==='ict'){   // [S1824] 🎯 ICT — 자기 칸·칩·상태줄 + 공통 성과 그리드 + 측정 주석(풀 전체 BT 는 다음 시리얼)
-    return head+`<div id="sxTrendBody" style="display:${_trOpen?'block':'none'}" data-loaded="1">`+_trendTabBar('ict')+_ictPanelHtml(market, rows, bt)+grid+_ictPoolSectionHtml(market) /* [S1825] 📦 풀 전체 BT */+_ictNoteHtml(market)+`</div>`;
+    return head+`<div id="sxTrendBody" style="display:${_trOpen?'block':'none'}" data-loaded="1">`+_trendTabBar('ict')+_ictPanelHtml(market, rows, bt)+grid+_ictPoolSectionHtml(market) /* [S1825] 📦 풀 전체 BT */+_sxDictFold('ict', market)/* [S2006] 📖 칩 사전 */+_ictNoteHtml(market)+`</div>`;
   }
   if(_trendEngine==='turtle'){   // [S1784] 🐢 터틀 — 자기 칸·칩·상태줄 + 공통 성과 그리드
-    return head+`<div id="sxTrendBody" style="display:${_trOpen?'block':'none'}" data-loaded="1">`+_trendTabBar('turtle')+_turtlePanelHtml(market, rows, bt)+grid+_turtlePoolSectionHtml(market) /* [S1786] 📦 풀 전체 BT */+_turtleNoteHtml(market)+`</div>`;
+    return head+`<div id="sxTrendBody" style="display:${_trOpen?'block':'none'}" data-loaded="1">`+_trendTabBar('turtle')+_turtlePanelHtml(market, rows, bt)+grid+_turtlePoolSectionHtml(market) /* [S1786] 📦 풀 전체 BT */+_sxDictFold('turtle', market)/* [S2006] 📖 칩 사전 */+_turtleNoteHtml(market)+`</div>`;
   }
   if(_trendEngine==='strat'){   // ═══ [S1116] 🧪 전략 조합 UI — 진입/게이트/청산 블록 토글 + 프리셋 + 진입원별 분해 ═══
     const sc=_stratCfg(market);
@@ -9599,7 +9808,7 @@ function _trendRenderInner(){
       +`<div id="sxStratPoolOut">${_plMine?((_plStale?`<div style="font-size:9px;color:#d97706;margin-top:5px">⚠ 조합이 바뀜 — 아래는 이전 설정(${_plq.desc}) 결과 · ▶ 재실행</div>`:'')+_stratPoolHtml(_plq)):`<div style="font-size:9px;color:var(--text3);margin-top:5px">현 조합을 풀 전체에 돌려 합산 — n=1 일화 탈출 · 첫 실행만 무겁고(종목당 봉별 스캔) 재실행·조합 변경 후 재실행은 스캔 캐시로 빠름 · 💾 스냅이면 신호를 기기에 저장해 창마다 첫 실행만 무겁다(앱을 다시 열어도)</div>`}</div>`
       +`</div>`;
     const cbSec=(typeof _cbSectionHtml==='function')?_cbSectionHtml(market):'';   // [S1120] 🧺 칸 바구니
-    return head+`<div id="sxTrendBody" style="display:${_trOpen?'block':'none'}" data-loaded="1">`+_trendTabBar('strat')+presetRow+maTf+blocksS+sFee+`<div data-sx-io-row="strat" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:9px">${maBtns}</div>` /* [S1907] 칸 셋 → 💸 → ⚙️ 📂 리셋 적용 */+cbSec+stateS+grid+bdS+poolRowS+noteS+`</div>`;   // [S1398] engRowS → 공통 탭바
+    return head+`<div id="sxTrendBody" style="display:${_trOpen?'block':'none'}" data-loaded="1">`+_trendTabBar('strat')+presetRow+maTf+blocksS+sFee+`<div data-sx-io-row="strat" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:9px">${maBtns}</div>` /* [S1907] 칸 셋 → 💸 → ⚙️ 📂 리셋 적용 */+cbSec+stateS+grid+bdS+poolRowS+_sxDictFold('strat', market)/* [S2006] 📖 칩 사전 */+noteS+`</div>`;   // [S1398] engRowS → 공통 탭바
   }
   if(_engHyb){
     let stHyb;
@@ -9626,7 +9835,7 @@ function _trendRenderInner(){
     return head+`<div id="sxTrendBody" style="display:${_trOpen?'block':'none'}" data-loaded="1">`+engRow+stateRcp+grid+noteRcp+`</div>`;
   }
   const xmatSec=(typeof _xmatSectionHtml==='function')?_xmatSectionHtml(market):'';   // [S1119] 🧪 재료 조건(빔서치 어휘)
-  return head+`<div id="sxTrendBody" style="display:${_trOpen?'block':'none'}" data-loaded="1">`+_trendTabBar('cross')+maTf+_sxFoldSec('cross','entry',xCntE,maRowMa+maRowNc+maRowSig+maRowAx+xWays+predRow)+_sxFoldSec('cross','gate',xCntG,maRg+_sxAxCrossHtml(market, rows, bt)+xmatSec)+_sxFoldSec('cross','exit',xCntX,maRowXc+exitRow+xAtr+maSw) /* [S1907] 칸 셋 */+_lgNote+xFee+`<div data-sx-io-row="cross" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:9px">${maBtns}</div>` /* [S1907] ⚠ 구 조건칩 → 💸 → ⚙️ 📂 리셋 적용 */+_guardBadge+stateRow+grid+note+batchSection+`</div>`;   // [S699] 접기 래퍼 · [S1119] xmatSec=재료 조건 · [S1398] 탭바 맨 앞 · chipBuy/chipSell→gateBlock · engRow는 hybrid/recipe 전용으로 남음
+  return head+`<div id="sxTrendBody" style="display:${_trOpen?'block':'none'}" data-loaded="1">`+_trendTabBar('cross')+maTf+_sxFoldSec('cross','entry',xCntE,maRowMa+maRowNc+maRowSig+maRowAx+xWays+predRow)+_sxFoldSec('cross','gate',xCntG,maRg+_sxAxCrossHtml(market, rows, bt)+xmatSec)+_sxFoldSec('cross','exit',xCntX,maRowXc+exitRow+xAtr+maSw) /* [S1907] 칸 셋 */+_lgNote+xFee+`<div data-sx-io-row="cross" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:9px">${maBtns}</div>` /* [S1907] ⚠ 구 조건칩 → 💸 → ⚙️ 📂 리셋 적용 */+_guardBadge+stateRow+grid+_sxDictFold('cross', market)/* [S2006] 📖 칩 사전 */+note+batchSection+`</div>`;   // [S699] 접기 래퍼 · [S1119] xmatSec=재료 조건 · [S1398] 탭바 맨 앞 · chipBuy/chipSell→gateBlock · engRow는 hybrid/recipe 전용으로 남음
 }
 function _buildTrendCard(stock,indicators){
   let rows=(indicators&&indicators._advanced&&Array.isArray(indicators._advanced.rows))?indicators._advanced.rows
