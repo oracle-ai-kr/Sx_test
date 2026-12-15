@@ -7191,6 +7191,53 @@ function _turtleTag(t){   // 🧾 검증 모달 거래 태그 — 진입원 → 
     const s=t.xo ? ('🔀'+c.xoEnN+'봉 '+(c.xoDip?'이탈':'돌파')) : (t.e2 ? ('🪢'+c.deN+'봉 '+(c.deDip?'이탈':'돌파')) /* [S1832] */ : (t.ws ? '🕯️WSB ▲' /* [S1926] */ : t.pb ? '📐눌림' /* [S1939] */ : (t.fail55 ? ('🐢'+c.failN+'봉 실패방지') : ('🐢'+c.entryN+'봉 '+(c.enDip?'이탈':'돌파')))));   /* [S1801] 방식 · 🔀 국면 밖 · [S1832] 🪢 진입2 */
     const x=t.stop ? ('🛑'+c.stopMult+'N 손절') : (t.ch ? (t.xo?('🔀'+c.xoExN+'봉 '+(c.xoUp?'최고 돌파':'최저 이탈')):('🐢'+c.exitN+'봉 '+(c.exUp?'최고 돌파':'최저 이탈'))) /* [S1801] */ : t.wx ? '🕯️WSB ▼' /* [S1926] */ : (t.ch2 ? ('🪢'+c.dxN+'봉 '+(c.dxUp?'최고 돌파':'최저 이탈')) /* [S1832] */ : t.tln ? '🪜추세선' /* [S1911] */ : (t.xm ? '🧪재료 매도' : (t.rg ? '🧭국면 종료' : (t.trl ? ('🛡️'+c.trlM+'N 트레일') : (t.nb ? ('⏱'+c.nbBars+'봉컷') : (t.tpS ? ('🚀TP급등 '+c.tpPct+'%') : (t.tpA ? ('🏹TP_ATR '+(t.tpM!=null?t.tpM:c.tpAtrMult)+'N'+(t.tz?('('+({up:'상승',dn:'하락',mid:'혼조'}[t.tz]||'혼조')+')'):(t.tpM!=null?'(혼조)':''))) : (t.tpF ? ('🎯TP고정 '+c.tpFixPct+'%') : (t.slc ? '🛑SL' : (t.trc ? '🛡️TS' /* [S1924] */ : (t.tq ? '💰TP' /* [S1917] */ : (t.sw ? '📉추세전환' /* [S1863] */ : '')))))))))) /* [S1791] · [S1793] */)));   /* [S1787] · [S1788] · [S1832] */
     return ' · '+s+(x?('→'+x):'')+_ttPyTag(t);   /* [S1927] 🧱 유닛 · 노출 */ }catch(_){ return ''; } }
+// [S2007] 📍 단계 띠 · 🛑 무효 가격 — 단기 매매 카드 여섯 탭 상태줄 바로 위(사용자 2026-12-14 10:46 tika.im '제안대로 할게' · 11:24 '제안대로 해줘'(S2006 = ③ · S2007 = ①) · 12-15 12:40 '다음 진행해보자' · 13:20 실제 앱 시안 '시안대로 괜찮아 B로 하자') — PREREG_S2007_stage.md §1
+//   단계 = 그 탭 카드 BT(bt) 그대로 · 차례 = 보유(bt.open) > 신호(다음 봉 시가 · 🐢 T.pend · 📈 🧪 bt.pendSig) > 지정가(🎯 I.pend · ⚓ 무장된 선 · 카마릴라 = 상태줄과 같은 조건) > 오늘 청산 > 대기 — ⚔️ 조건검색 2단계(_sxTab2One · S1943)와 같은 갈래   [S2007]
+//   무효 가격 = 보유: 그 탭 상태줄에 있는 손절 · 청산선 값 + 🛑 SL 칩(엔진과 같은 _sxScPx) 가운데 종가 아래 가장 가까운 것 · 신호: 💼 손익비 · 수량 줄과 같은 셈(_sxRrCalc)의 손절 · 지정가: 상태줄의 체결 뒤 손절 · 만료 · 취소 · 대기 · 청산: 안 씀   [S2007]
+//   막 끝난 거래 = 보유 · 오늘 청산이 아니고 마지막 거래가 5봉 안에 끝났으면 한 줄(사유 = 🖼️ 청산 그림과 같은 _sxXgLbl) · 셈 · 저장 · 판정 · 엔진 · 설정 무변경 · 새 저장 키 없음 · 실패하면 빈 글 · 읽기 도움 · 판정 아님 · 성적 주장 없음   [S2007]
+const _SX_STG_ICO={ cross:'📈', strat:'🧪', turtle:'🐢', ict:'🎯', st:'🚦', sr:'⚓' };   // [S2007]
+function _sxStgOf(tab, mk, rows, bt){ if(!bt || !Array.isArray(rows) || rows.length<2 || !_SX_STG_ICO[tab] || bt._stratPending || bt._xmatPending) return null;   // [S2007]
+  const li=rows.length-1, o=bt.open||null, tr=bt.trades||[], lt=tr.length?tr[tr.length-1]:null, X=(tab==='turtle')?(bt.turtle||null):((tab==='ict' || tab==='st' || tab==='sr')?(bt[tab]||null):null);   // [S2007]
+  if(tab!=='cross' && tab!=='strat' && !X) return null;   // [S2007]
+  const c=_sxTab2Cfg(tab, mk)||{}, P=(X && X.cfg)?X.cfg:c, cl=+((rows[li].close!=null)?rows[li].close:rows[li].c), R={ tab, mk, cl, li, stage:'wait', s2:'', sub:'', inv:[], neg:[], invWhy:'', sig:null, lim:null, last:null };   // [S2007]
+  if(tab==='cross' || tab==='strat') R.s2=_trendCfg(mk).nextOpen?'sig':''; else if(tab==='turtle') R.s2=P.nextOpen?'sig':''; else if(tab==='ict') R.s2=(['fvg','ob','rev','cont'].indexOf(P.setup)>=0)?'lim':''; else if(tab==='sr') R.s2=(c.line==='tl')?'':'lim';   // [S2007]
+  let lim=null;   // [S2007]
+  if(!o && tab==='ict' && X.pend) lim={ k:'ict', p:X.pend };   // [S2007]
+  if(!o && tab==='sr'){ if(c.line==='cm'){ const q=X.cm||{}; if(q.lv && !q.used && !(c.cmMa && !q.maNext)) lim={ k:'cm', lv:q.lv.L3, sl:q.lv.L4 }; }   // [S2007]
+    else if(c.line!=='tl' && X.levels && Array.isArray(X.levels[c.line])){ const A=X.levels[c.line].filter(z=>z.armed && !z.hit).sort((a,b)=>b.lv-a.lv); if(A.length) lim={ k:'sr', z:A[0], n:A.length, d:c.slM*X.aNow, off:_srOffOf(c).sl, pv:c.line==='pv' }; } }   // [S2007]
+  const sig=!o && ((tab==='turtle')?!!X.pend:((tab==='cross' || tab==='strat')?!!bt.pendSig:false));   // [S2007]
+  const ex=!o && ((tab==='cross' || tab==='strat')?!!(lt && lt.exitIdx===li):!!X.exitToday);   // [S2007]
+  if(o){ R.stage='hold'; R.sub=(o.bars===0)?'오늘 진입':(o.bars+'봉째'); }   // [S2007]
+  else if(sig){ R.stage='sig'; R.sub='다음 봉 시가'; }   // [S2007]
+  else if(lim){ R.stage='lim'; R.lim=lim; R.sub=(lim.k==='ict')?('남은 '+lim.p.left+'봉'):((lim.k==='cm')?'이번 묶음':('선 '+lim.n+'개')); }   // [S2007]
+  else if(ex){ R.stage='exit'; R.sub='오늘'; }   // [S2007]
+  if(o){ const put=(v, lb)=>{ if(v==null) return; v=+v; if(!(v===v && isFinite(v))) return; if(v>0) R.inv.push({ v, lb }); else R.neg.push({ v, lb }); };   // [S2007]
+    if(tab==='turtle'){ put(o.stopPx, '🛑 손절(장중 저가)'); const rep=(o.ztl==='rep' && o.ztlPx!=null); if(rep) put(o.ztlPx, '🪜 추세선(종가)'); else if(!P.exUp) put((o.exPx!=null)?o.exPx:X.nextDn, '청산선(종가)'); if(o.dxPx!=null && !rep && !P.dxUp) put(o.dxPx, '🪢 청산2(종가)'); if(o.trlPx!=null) put(o.trlPx, '🛡️ 트레일'); }   // [S2007]
+    else if(tab==='ict'){ if(!P.slOff) put(o.stopPx, o.trl?'📈 트레일 손절(장중 저가)':(o.be?'↩ 본전 손절(장중 저가)':'🛑 손절(장중 저가)')); }   // [S2007]
+    else if(tab==='st') put(o.stopPx, '🛑 손절선(슈퍼트렌드 · 종가)');   // [S2007]
+    else if(tab==='sr'){ if(c.line==='cm' || !_srOffOf(c).sl) put(o.stopPx, (c.line==='cm')?'🛑 L4(장중 저가)':'🛑 손절(장중 저가)'); if(o.trlPx!=null) put(o.trlPx, '🛡️ 트레일'); }   // [S2007]
+    { const xs=(tab==='ict' && _ICT_XSETUPS.indexOf(P.setup)>=0), W=xs?null:_sxScOf(rows, c); if(W) put(_sxScPx(W, o.entryIdx, o.entry), '🛑 SL 칩'); }   // [S2007]
+    R.inv.sort((a,b)=>b.v-a.v); if(!R.inv.length) R.invWhy=R.neg.length?(R.neg[0].lb+' 셈 값이 0 아래('+_turtleFmt(R.neg[0].v)+')라 안 걸림'):((tab==='cross' || tab==='strat')?'이 탭은 가격 선이 아니라 신호(크로스 · 청산 블록)로 팜 · 🛑 SL 칩을 켜면 그 값':'지금 설정엔 가격으로 파는 청산선이 없음'); }   // [S2007]
+  if(R.stage==='sig'){ let q=null; try{ q=_sxRrCalc(tab, mk, rows, c, bt); }catch(_){ q=null; } if(q && q.sl && q.sl.k && q.sl.v===q.sl.v) R.sig={ v:q.sl.v, lb:((tab==='strat' && q.sl.k==='atr')?'🛡️ 이중 ATR':(_SX_RR_CN[q.sl.k]||q.sl.k))+((q.S[q.sl.k] && q.S[q.sl.k].lb)?(' · '+q.S[q.sl.k].lb):'') }; }   // [S2007]
+  if(lt && R.stage!=='hold' && R.stage!=='exit'){ const ago=li-lt.exitIdx; if(ago>=0 && ago<=5){ let w=''; try{ w=_sxXgLbl(tab, lt); }catch(_){ w=''; } R.last={ ago, why:w, pnl:+lt.pnl, bars:+lt.bars }; } }   // [S2007]
+  return R; }   // [S2007]
+function _sxStgHtml(tab, mk, rows, bt){ try{ const R=_sxStgOf(tab, mk, rows, bt); if(!R) return '';   // [S2007]
+  const F=_turtleFmt, pc=v=>{ const x=(v/R.cl-1)*100; return ((x<0)?'−':'+')+Math.abs(x).toFixed(1)+'%'; }, px=v=>F(v)+' ('+pc(v)+')', sg=v=>(v>0?'+':(v<0?'−':''))+Math.abs(v).toFixed(1)+'%';   // [S2007]
+  const ON={ wait:['#9ca3af','var(--text)','#9ca3af33'], sig:['#16a34a','#fff','#16a34a'], lim:['#ca8a04','#fff','#ca8a04'], hold:[_TREND_TAB_COL[tab],'#fff',_TREND_TAB_COL[tab]], exit:['#e8365a','#fff','#e8365a'] };   // [S2007]
+  const st=(k, lb)=>{ const on=(R.stage===k), q=ON[k]; return '<div data-stg-s="'+k+'"'+(on?' data-stg-on="1"':'')+' style="flex:1;min-width:0;text-align:center"><b style="display:inline-block;max-width:100%;font-size:9.5px;font-weight:800;padding:3px 7px;border-radius:10px;white-space:nowrap;border:1px solid '+(on?q[0]:'var(--border)')+';color:'+(on?q[1]:'var(--text3)')+';background:'+(on?q[2]:'transparent')+'">'+lb+'</b><i style="display:block;font-style:normal;font-size:8.5px;color:var(--text3);margin-top:2px;min-height:11px">'+(on?R.sub:'')+'</i></div>'; };   // [S2007]
+  const ln='<div style="flex:0 0 8px;height:1px;background:var(--border);margin-top:11px"></div>';   // [S2007]
+  let h='<div data-stg="'+tab+'" data-stg-now="'+R.stage+'" style="margin:0 0 6px"><div style="display:flex;align-items:flex-start;margin:2px 0 4px">'+st('wait','⚪ 대기')+ln;   // [S2007]
+  if(R.s2==='sig') h+=st('sig','🟢 신호')+ln; else if(R.s2==='lim') h+=st('lim','🟡 지정가')+ln;   // [S2007]
+  h+=st('hold', _SX_STG_ICO[tab]+' 보유')+ln+st('exit','🔴 청산')+'</div>';   // [S2007]
+  const row=(k, s)=>'<div data-stg-row="'+k+'" style="font-size:10px;color:var(--text2);line-height:1.55;margin:2px 0">'+s+'</div>', K=(s, col)=>'<b style="color:'+col+'">'+s+'</b>';   // [S2007]
+  if(R.stage==='hold') h+=row('inv', R.inv.length?(K('🛑 무효 가격','#fb7185')+' · '+px(R.inv[0].v)+' = '+R.inv[0].lb+((R.inv[0].v>=R.cl)?' — 종가가 이미 그 아래 · 다음 봉 저가가 닿으면 팜':'')+(R.inv[1]?(' · 그 아래 '+R.inv[1].lb+' '+px(R.inv[1].v)):'')):(K('🛑 무효 가격','#fb7185')+' · 없음 — '+R.invWhy));   // [S2007]
+  if(R.stage==='sig') h+=row('inv', K('🛑 무효 가격','#fb7185')+' · '+(R.sig?('들어가면 손절 ≈ '+px(R.sig.v)+' = 💼 '+R.sig.lb+' — 지금 봉 종가에 샀다고 친 어림(💼 손익비 · 수량 줄과 같은 셈 · 실제 진입은 다음 봉 시가)'):'들어가면 손절 — 💼 손익비 · 수량 줄에서 손절을 셀 수 없음'));   // [S2007]
+  if(R.stage==='lim'){ const L=R.lim;   // [S2007]
+    if(L.k==='ict'){ const p=L.p, P=(bt.ict && bt.ict.cfg)||{}; h+=row('inv', K('🛑 무효','#fb7185')+' · 남은 '+p.left+'봉 안에 '+F(p.P)+' 에 안 닿으면 만료'+((p.kind==='cont')?(' · 그 전에 종가가 '+px(p.sl)+' 아래로 끝나면 주문 취소(이어감 셋업)'):'')+(P.slOff?' · 체결돼도 🛑 손절 끔':(' · 체결되면 🛑 손절 '+px(p.sl)))); }   // [S2007]
+    else if(L.k==='cm') h+=row('inv', K('🛑 무효','#fb7185')+' · 이번 묶음이 끝나면 선이 바뀜 · 체결되면 🛑 L4 '+px(L.sl));   // [S2007]
+    else { const v=L.z.lv-L.d; h+=row('inv', K('🛑 무효','#fb7185')+' · '+(L.pv?'기간이 바뀌면 새 피벗 · ':'')+(L.off?'체결돼도 🛑 손절 끔':((v>0)?('체결되면 🛑 손절 '+px(v)+'(지정가 체결 기준)'):('체결돼도 🛑 손절 셈 값이 0 아래('+F(v)+')라 안 걸림')))); } }   // [S2007]
+  if(R.last) h+=row('last', K('🕘 막 끝난 거래','var(--text2)')+' · '+(R.last.ago===0?'오늘':(R.last.ago+'봉 전'))+' 🔴 청산'+(R.last.why?('('+R.last.why+')'):'')+' · '+sg(R.last.pnl)+' · '+R.last.bars+'봉 보유');   // [S2007]
+  return h+'</div>'; }catch(_){ return ''; } }   // [S2007]
 function _turtlePanelHtml(mk, rows, bt){
   const c=_turtleCfg(mk), T=(bt&&bt.turtle)||null, col=(typeof _TREND_TAB_COL!=='undefined'&&_TREND_TAB_COL.turtle)||'#059669', fee=_trendFeeOf(mk);
   const inp=(id,val,step)=>`<input id="${id}" type="number" inputmode="decimal" value="${val}"${step?` step="${step}"`:''} style="width:46px;padding:4px;border:1px solid var(--border);border-radius:6px;font-size:12px;text-align:center;font-weight:700;background:var(--surface);color:var(--text)">`;
@@ -7267,7 +7314,7 @@ function _turtlePanelHtml(mk, rows, bt){
     if(T.rgNow){ const off=[T.rgNow.ma===false?'MA':'', T.rgNow.tx===false?'TRIX':'', T.rgNow.em===false?'EMA':'' /* [S1794] */, T.rgNow.sm===false?'SMI':'', T.rgNow.md===false?'MACD':'', T.rgNow.ps===false?'PSAR':'' /* [S1790] */].concat(_ttHtfOffLbl(T.rgNow) /* [S1805] */).filter(Boolean); st+='<br>🧭 '+(off.length?('지금 국면 밖('+off.join('·')+') — '+((c.xo&&c.xoHtf&&_ttHtfOffLbl(T.rgNow).length)?'🚧 주·월 국면 밖 — 🔀 도 안 삼' /* [S1806] */:((c.xo&&T.nextXo!=null)?('🔀 국면 밖 방식 · 다음 봉 진입선 '+_turtleFmt(T.nextXo)+' ('+sg(rel(T.nextXo))+')'):(_ttWsWd(c, wd)+' 안 삼')))):'지금 국면 안'); }   /* [S1788] · [S1801] 🔀 */
     if(T.fNow){ const NMF={ sk:'%K&gt;%D·%K≥'+c.skT, ax:'ADX', lt:c.ltN+'선', vb:'거래량', vc:'수축' }, off3=Object.keys(T.fNow).filter(k=>T.fNow[k]===false).map(k=>NMF[k]); st+='<br>🚦 '+(off3.length?('지금 조건 밖('+off3.join('·')+') — '+_ttWsWd(c, wd)+' 안 삼'):'지금 조건 충족'); }   /* [S1800] · [S1801] */
     sc=T.exitToday?'#e8365a':'var(--text2)'; }
-  h+=`<div style="font-size:12px;font-weight:700;color:${sc};margin-bottom:6px;padding:7px 10px;background:var(--surface2);border-radius:8px;line-height:1.5">${st}</div>`;
+  h+=_sxStgHtml('turtle', mk, rows, bt)/* [S2007] 📍 단계 띠 */+`<div style="font-size:12px;font-weight:700;color:${sc};margin-bottom:6px;padding:7px 10px;background:var(--surface2);border-radius:8px;line-height:1.5">${st}</div>`;
   if(T) h+=`<div style="font-size:9.5px;color:var(--text3);margin-bottom:7px">확정 ${bt.totalTrades}건 · 🛑 손절 ${T.stopN} · 청산선 ${T.chN}${(c.skip && !c.wsE /* [S1926] */ && !c.pbE /* [S1939] */)?(' · ⏭ 건너뛴 돌파 '+T.skipped+' · 실패방지 진입 '+T.failTk):''}${T.ws?_ttWsCnt(T, c):'' /* [S1926] */}${T.pb?(' · 📐 눌림 진입 '+T.pb.n):'' /* [S1939] */}${T.py?_ttPyCnt(T, c):'' /* [S1927] */}${(T.blocked!=null)?(' · 🚫 필터로 막힌 진입 '+T.blocked+' · 🧪 재료 청산 '+T.xmN):''}${(T.rgN!=null)?(' · 🧭 국면 종료 청산 '+T.rgN):''}${(T.xoN!=null)?(' · 🔀 국면 밖 진입 '+T.xoN+' · 막힘 '+T.xoBlk+((T.xoHBlk!=null)?(' · 🚧 주·월에 막힘 '+T.xoHBlk):'') /* [S1806] */):''}${(T.trlN!=null)?(' · 🛡️ 트레일 청산 '+T.trlN):''}${(T.nbN!=null)?(' · ⏱ N봉컷 청산 '+T.nbN):''}${(T.tlnN!=null)?(' · 🪜 추세선 청산 '+T.tlnN):'' /* [S1911] */}${(T.e2N!=null)?(' · 🪢 진입2 '+T.e2N):'' /* [S1832] */}${(T.ch2N!=null)?(' · 🪢 청산2 '+T.ch2N):'' /* [S1832] */}${(T.tpSN!=null)?(' · 🚀 TP급등 청산 '+T.tpSN):''}${(T.tpAN!=null)?(' · 🏹 TP_ATR 청산 '+T.tpAN):''}${(T.tpFN!=null)?(' · 🎯 TP고정 청산 '+T.tpFN):''}</div>`;   /* [S1787] */
   return h;
 }
@@ -7872,7 +7919,7 @@ function _ictPanelHtml(mk, rows, bt){
   else if(bt.open){ const o=bt.open; st='🎯 보유 중 · '+(o.bars===0?'오늘':o.bars+'봉 전')+' 진입 '+_turtleFmt(o.entry)+'('+_ICT_TAG[o.kind]+') · 평가 '+sg(o.pnl)+(c.slOff?' · 🛑 손절 끔':(' · 🛑 손절 '+_turtleFmt(o.stopPx)+' ('+sg(rel(o.stopPx))+')')) /* [S1836] */+((o.tp1Done!=null && !c.tpOff)?(' · 🏁 '+_ictXtRT(c)+' 절반 '+(o.tp1Done? /* [S1915] */('완료 '+_turtleFmt(o.tp1Px)+' · 나머지 '+(c.slOff?(c.hdOff?'끝까지 보유':('⏱ '+c.hold+'봉 끝')):((o.trl?'📈 트레일':'↩ 본전')+' 손절')) /* [S1837] */):(_turtleFmt(o.r1Px)+' ('+sg(rel(o.r1Px))+') 닿으면'))):(o.tpPx==null?' · 🏁 익절 끔':(' · 🏁 '+(c.tp==='bsl'?'BSL ':'목표 ')+_turtleFmt(o.tpPx)+' ('+sg(rel(o.tpPx))+')')) /* [S1836] */) /* [S1835] */+(c.hdOff?(' · ⏱ '+o.bars+'봉(N봉 끔)'):(' · ⏱ '+o.bars+'/'+c.hold+'봉')) /* [S1836] */; sc=o.pnl>=0?'#22c55e':'#e8365a'; }
   else if(I.pend){ const p=I.pend; st='🟡 지정가 대기 — '+_turtleFmt(p.P)+' ('+sg(rel(p.P))+')'+(c.slOff?' · 🛑 손절 끔':(' · 🛑 손절 '+_turtleFmt(p.sl)+' ('+sg(rel(p.sl))+')')) /* [S1836] */+(c.tpOff?' · 🏁 익절 끔':(c.tp==='bsl' && !c.xt)?' · 🏁 BSL = 체결 때 위쪽 전고점':c.xt?(' · 🏁 '+_ictXtRT(c)+' '+_turtleFmt(c.xtR?(p.P+c.xtR*(p.P-p.sl)):(p.P+(p.P-p.sl))) /* [S1915] */+' 에서 절반(지정가에 체결되면)'):(p.tp!=null?(' · 🏁 목표 '+_turtleFmt(p.tp)+'(지정가에 체결되면)'):' · 🏁 목표 = 체결 때 파동 고점')) /* [S1835] */+' · 남은 '+p.left+'봉 · 셋업 '+_ICT_TAG[p.kind]+' '+p.sigDate; sc=col; }
   else { const x=I.exitToday; st=(x?('🔴 오늘 청산 — '+({ sl:'🛑 손절', tp:(c.tp==='bsl'?'🏁 BSL':'🏁 익절') /* [S1836] */, tm:'⏱ '+c.hold+'봉', be:'↩ 본전', trl:'📈 트레일', sw:'📉 추세전환' /* [S1863] */, tq:'💰 TP' /* [S1917] */, slc:'🛑 SL', trc:'🛡️ TS' /* [S1924] */ }[x.why])+' '+_turtleFmt(x.exit)+(x.tp1?(' · 🏁 절반 '+_turtleFmt(x.tp1Px)):'')+' ('+sg(x.pnl)+') · ' /* [S1835] */):'')+(c.setup==='ssl'?('🎯 대기 — 보유 없음 · SSL 스윕'+(I.sslLvl!=null?('(남은 스윙 저점 '+_turtleFmt(I.sslLvl)+' 아래 꼬리 + 종가 위)'):'')+'이 나오면 그 봉 종가에 매수'):'🎯 대기 — 지금 걸린 지정가 없음 · 셋업이 생기면 다음 봉부터 지정가') /* [S1836] */; sc=x?'#e8365a':'var(--text2)'; }
-  h+=`<div data-ict-st="1" style="font-size:12px;font-weight:700;color:${sc};margin-bottom:6px;padding:7px 10px;background:var(--surface2);border-radius:8px;line-height:1.5">${st}</div>`;
+  h+=_sxStgHtml('ict', mk, rows, bt)/* [S2007] 📍 단계 띠 */+`<div data-ict-st="1" style="font-size:12px;font-weight:700;color:${sc};margin-bottom:6px;padding:7px 10px;background:var(--surface2);border-radius:8px;line-height:1.5">${st}</div>`;
   if(I) h+=`<div data-ict-sum="1" style="font-size:9.5px;color:var(--text3);margin-bottom:7px">확정 ${bt.totalTrades}건 · ${I.tp1N!=null?('🏁 '+_ictXtRT(c) /* [S1915] */+' 절반 '+I.tp1N+' · 🛑 손절 '+I.slN+' · ↩ 본전 '+I.beN+' · 📈 트레일 '+I.trlN):('🏁 익절 '+I.tpN+' · 🛑 손절 '+I.slN)} · ⏱ 시간 ${I.tmN}${I.slcN!=null?(' · 🛑 SL '+I.slcN):''}${I.trcN!=null?(' · 🛡️ TS '+I.trcN):'' /* [S1924] */}${I.tqN!=null?(' · 💰 TP '+I.tqN):'' /* [S1917] */}${I.swN!=null?(' · 📉 추세전환 '+I.swN):'' /* [S1863] */} · 평균 ${I.avgR==null?'—':((I.avgR>=0?'+':'')+I.avgR+'R')} · 셋업 ${I.setups}(새 셋업으로 바뀜 ${I.replaced}) · 체결 ${I.fills} · 버림 ${I.dropRisk+I.dropDisc+I.dropSw} · 취소 ${I.cancel} · 만료 ${I.expire}${I.ckBlk!=null?(' · ✅ 체크로 거름 '+I.ckBlk):'' /* [S1902] 켰을 때만 */}</div>`;
   return h; }
 function _ictNoteHtml(mk){
@@ -8146,7 +8193,7 @@ function _stPanelHtml(mk, rows, bt){
       else if(c.ent==='ha' || c.ent==='rnk'){ st=pre+'🟢 초록 · 보유 없음 — '+((c.ent==='ha')?'HA 가 양봉으로 바뀌는 봉':'렌코 벽돌이 오름으로 바뀌는 봉')+' 종가에 매수(초록인 동안)'; }   /* [S2002] */
       else { st=pre+'🟢 초록 유지 중 · 보유 없음 — 다음에 빨강 → 초록으로 바뀌는 봉 종가에 매수'; } }
     else { st=pre+'🔴 빨강 — 종가가 슈퍼트렌드 선 '+px(s.line)+' 위로 마감하면 초록'; sc=x?'#e8365a':'var(--text2)'; } }
-  h+=`<div data-st-st="1" style="font-size:12px;font-weight:700;color:${sc};margin-bottom:6px;padding:7px 10px;background:var(--surface2);border-radius:8px;line-height:1.5">${st}</div>`;
+  h+=_sxStgHtml('st', mk, rows, bt)/* [S2007] 📍 단계 띠 */+`<div data-st-st="1" style="font-size:12px;font-weight:700;color:${sc};margin-bottom:6px;padding:7px 10px;background:var(--surface2);border-radius:8px;line-height:1.5">${st}</div>`;
   if(I) h+=`<div data-st-sum="1" style="font-size:9.5px;color:var(--text3);margin-bottom:7px">확정 ${bt.totalTrades}건 · 이긴 ${bt.winRate}% · 평균 ${I.avgR==null?'—':((I.avgR>=0?'+':'')+I.avgR+'R')}(ATR) · 1차 익절 닿음 ${I.tp1N}${I.xN?((c.nb?' · ⏱ N봉컷 '+I.xN.nb:'')+(c.tpAtrOn?' · 🏹 TP_ATR '+I.xN.tpA:'')+(c.tpFixOn?' · 🎯 TP고정 '+I.xN.tpF:'')):'' /* [S1905] */}${I.hrN?((_stHrOf(c).hkX?' · 🕯️ HA 음봉 '+I.hrN.hkx:'')+(_stHrOf(c).rkX?' · 🧱 렌코 내림 '+I.hrN.rkx:'')):'' /* [S2002] */}${I.hrMiss?' · ⚠ 지표 파일 없음':'' /* [S2002] */} · 평균 보유 ${I.avgBars==null?'—':I.avgBars+'봉'}</div>`;
   return h; }
 function _stNoteHtml(mk){
@@ -8710,7 +8757,7 @@ function _srPanelHtml(mk, rows, bt){
     else { st=pre+'⚓ 대기 — 무장된 '+_SR_TAG[c.line]+' 선 없음 · 종가가 선 + 1 ATR 위로 마감하면 무장'; sc=x?'#e8365a':'var(--text2)'; } }
   if(c.line==='cm' && bt && I){ const q=_srCmStatus(bt, I, c, F, px, sg); st=q[0]; sc=q[1]; }   /* [S1844] */
   if(c.line==='tl' && bt && I && I.tl){ const q=_srTlStatus(bt, I, c, F, px, sg); st=q[0]; sc=q[1]; }   /* [S1904] */
-  h+=`<div data-sr-st="1" style="font-size:12px;font-weight:700;color:${sc};margin-bottom:6px;padding:7px 10px;background:var(--surface2);border-radius:8px;line-height:1.5">${st}</div>`;
+  h+=_sxStgHtml('sr', mk, rows, bt)/* [S2007] 📍 단계 띠 */+`<div data-sr-st="1" style="font-size:12px;font-weight:700;color:${sc};margin-bottom:6px;padding:7px 10px;background:var(--surface2);border-radius:8px;line-height:1.5">${st}</div>`;
   const sR=v=>v==null?'—':((v>=0?'+':'')+v+'R');
   if(I && c.line==='cm') h+=_srCmSumHtml(bt, I, c);   /* [S1844] */
   else if(I && c.line==='tl' && I.tl) h+=_srTlSumHtml(bt, I, c);   /* [S1904] */
@@ -9396,7 +9443,7 @@ function _trendRenderInner(){
   const xCntG=((cfg.rgUp===false||cfg.rgDn===false)?1:0)+_sxMslOf(cfg).length /* [S1940] 📐 켠 선 수 */+(_sxXclOf(cfg)?1:0) /* [S1941] 🚫 */+(Array.isArray(cfg.bj)?cfg.bj.length:0)+(function(){ try{ const st=_xmatStore(market); return _xmatConds(st,'buy').length+_xmatConds(st,'sell').length; }catch(_){ return 0; } })();   /* [S1907] 🧭 · 🧩 · 🧪 재료 */
   const xCntX=(cfg.xCross?1:0)+_sellWays+(cfg.xAtr2?((cfg.xSlOn?1:0)+(cfg.xTrOn?1:0)+(cfg.xTpOn?1:0)):0)+(cfg.swX?1:0)+(_sxTqB(cfg)?1:0) /* [S1917] 💰 */+(_sxScB(cfg)?1:0)+(_sxTcW(cfg)?1:0) /* [S1924] 🛑 · 🛡️ */;   /* [S1907] 청산 분리 · 조기청산 셋 · 이중ATR 다리 · 📉 */
   // 상태
-  const stateRow=`<div style="font-size:12px;font-weight:700;color:${st.color};margin-bottom:9px;padding:7px 10px;background:var(--surface2);border-radius:8px">${st.label}</div>`;
+  const stateRow=_sxStgHtml('cross', market, rows, bt)/* [S2007] 📍 단계 띠 */+`<div style="font-size:12px;font-weight:700;color:${st.color};margin-bottom:9px;padding:7px 10px;background:var(--surface2);border-radius:8px">${st.label}</div>`;
   // 그리드
   let grid='';
   if(bt && bt.totalTrades>0){
@@ -9710,6 +9757,7 @@ function _trendRenderInner(){
     let stS;
     if(_btOn._stratPending){ stS={label:'🧪 전략 신호 스캔 중… (봉별 레시피+칸 판정 · 잠시만요)', color:'var(--text3)'}; }
     else if(bt.open){ stS={label:`보유중 · ${_stratSrcLbl(bt.open.src)||'신호'} 진입 ${bt.open.bars}봉차 · 평가 ${bt.open.pnl>=0?'+':''}${bt.open.pnl}%${bt.open.pred?' · 🔮예측(미확정)':''}`, color:bt.open.pnl>=0?'#22c55e':'#e8365a'}; }
+    else if(bt.pendSig){ stS={label:`🟢 오늘 ${_stratSrcLbl(bt.pendSig.src)||'신호'} 신호 — 다음 봉 시가 매수 예정`, color:'#16a34a'}; }   // [S2007] 다음 봉 시가 · 마지막 봉 신호(bt.pendSig · 🐢 상태줄 · ⚔️ 조건검색 '오늘 신호'와 같은 뜻 · 사용자 2026-12-15 13:20 'B로 하자')
     else {
       const _li=rows.length-1;
       const _dnow=!!(sc.exDown && _ssig && _ssig!=='pending' && _ssig.cellDown && _ssig.cellDown[_li]);
@@ -9719,7 +9767,7 @@ function _trendRenderInner(){
       else if(_dnow){ stS={label:'⛔ 칸 down 회피 중 · 오늘 신규 진입 차단', color:'#dc2626'}; }
       else { const _a=_stratActive(sc,cfg,market); stS={label:'대기 · '+(_a.en.length?(_a.en.join(' / ')+' 신호 대기'):'진입 블록 없음 — 위에서 켜세요'), color:'var(--text3)'}; }
     }
-    const stateS=`<div style="font-size:12px;font-weight:700;color:${stS.color};margin-bottom:9px;padding:7px 10px;background:var(--surface2);border-radius:8px">${stS.label}</div>`;
+    const stateS=_sxStgHtml('strat', market, rows, bt)/* [S2007] 📍 단계 띠 */+`<div style="font-size:12px;font-weight:700;color:${stS.color};margin-bottom:9px;padding:7px 10px;background:var(--surface2);border-radius:8px">${stS.label}</div>`;
     const bdS=(bt&&bt.totalTrades>0)?_stratBreakdownHtml(bt):'';
     const _aN=_stratActive(sc,cfg,market);
     const _cavParts=[];
