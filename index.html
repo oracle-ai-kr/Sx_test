@@ -3560,6 +3560,8 @@ const SX={
         this._fetchNaverExchange('USDKRW', forceRefresh), // [S280-C] 원/달러 실시간
         this._fetchKimchi(),                              // [S360] 김치프리미엄 (코인 모달용, /coin/macro 공유)
         this._fetchCoinBreadth(),                         // [S1471] KRW 마켓 상승/하락/보합 (워커 /coin/breadth)
+        this._fetchKrBreadth('kospi'),                    // [S2012] 코스피 오른 · 내린 종목 수 → McClellan (워커 /krx/breadth)
+        this._fetchKrBreadth('kosdaq'),                   // [S2012] 코스닥 오른 · 내린 종목 수 → McClellan (워커 /krx/breadth)
       ]);
       const fgIdx = extraResults[0].status === 'fulfilled' ? extraResults[0].value : null;
       const coinStruct = extraResults[1].status === 'fulfilled' ? extraResults[1].value : null; // [S1465] {alt, mdomBtc} or null
@@ -3573,6 +3575,7 @@ const SX={
       const naverUsdKrw = extraResults[7].status === 'fulfilled' ? extraResults[7].value : null;
       const kimchi      = extraResults[8].status === 'fulfilled' ? extraResults[8].value : null; // [S360]
       const breadth     = extraResults[9].status === 'fulfilled' ? extraResults[9].value : null; // [S1471] {up,down,even,total}
+      const krBrK = extraResults[10].status === 'fulfilled' ? extraResults[10].value : null, krBrQ = extraResults[11].status === 'fulfilled' ? extraResults[11].value : null;   // [S2012] McClellan 요약 {mo, prev, last, d0, v} 또는 null
       console.log('[Dash] _extra 결과:', { fearGreed: !!fgIdx, altseason: coinStruct?.alt ?? 'null', mdomBtc: coinStruct?.mdomBtc ?? 'null', mcap: coinStruct?.mcapKrw?.v ?? 'null', katp: coinStruct?.katpKrw?.v ?? 'null', koreaFG: korFG?.value ?? 'null', naverUpjong: naverUpjong?.count ?? 'null', naverTheme: naverTheme?.count ?? 'null', kospi: naverKospi?.price ?? 'null', kosdaq: naverKosdaq?.price ?? 'null', usdkrw: naverUsdKrw?.price ?? 'null' });
 
       // [S280-C] 네이버 데이터로 덮어쓰기 — data.index의 ^KS11/^KQ11, data.macro의 KRW=X
@@ -3604,6 +3607,7 @@ const SX={
         fear7: coinStruct?.fear7 ?? null,     // [S1471] 공포탐욕 7일(과거→현재)
         alt7: coinStruct?.alt7 ?? null,       // [S1471] 알트시즌 7일(과거→현재)
         breadth: breadth,                     // [S1471] KRW 상승/하락/보합 {up,down,even,total}
+        krBreadth: { kospi: krBrK, kosdaq: krBrQ },   // [S2012] 코스피 · 코스닥 McClellan 요약(홈 KOSPI 모달 '📊 시장 폭')
         kimchi: kimchi,        // [S360→S1465] 업비트 프리미엄(USDT) % — 글로벌(CMC) 대비 격차 (필드명 '김프' 유지)
         koreaFG: korFG,        // {value, components} or null (S129)
       };
@@ -3781,6 +3785,55 @@ const SX={
       }
     }catch(e){ console.warn('[Dash] coin/breadth fetch 실패:', e.message); }
     return this._coinBreadthCache.data; // stale 폴백
+  },
+
+  // ── [S2012] 코스피 · 코스닥 날마다 오른 · 내린 종목 수 — 워커 /krx/breadth(S2011 · KRX Open API 일별매매정보 · 시장마다 KV 250 날) → McClellan 요약 · 홈 KOSPI 모달 '📊 시장 폭' 줄
+  //   받기: 10분 안이면 다시 안 받음 · 빈 날이 남으면(filled > 0 · left > 0) 워커가 25 날씩 채우니 세 번까지 이어 부름 · 502 등이면 fill=0(모아 둔 것만) · 못 받으면 앞 값 → 저장된 대시보드 값   // [S2012]
+  _krBreadthCache: { kospi: null, kosdaq: null, ts: { kospi: 0, kosdaq: 0 } },   // [S2012]
+  async _fetchKrBreadth(mkt){   // [S2012]
+    const now = Date.now(), C = this._krBreadthCache, base = `${this._DASH_WORKER_BASE}/krx/breadth?mkt=${mkt}`;   // [S2012]
+    if(C[mkt] && (now - C.ts[mkt]) < 600000) return C[mkt];   // [S2012]
+    let j = null;   // [S2012]
+    try{   // [S2012]
+      for(let k = 0; k < 3; k++){ const res = await fetch(base, {signal: AbortSignal.timeout(9000)}); const b = await res.json().catch(() => null); if(!res.ok || !b || !Array.isArray(b.days)) break; j = b; if(!(b.filled > 0 && b.left > 0)) break; }   // [S2012]
+      if(!j){ const res = await fetch(base + '&fill=0', {signal: AbortSignal.timeout(8000)}); const b = await res.json().catch(() => null); if(res.ok && b && Array.isArray(b.days)) j = b; }   // [S2012]
+    }catch(e){ console.warn('[Dash] krx/breadth fetch 실패:', mkt, e.message); }   // [S2012]
+    const s = j ? this._mcClellan(j.days) : null;   // [S2012]
+    if(s){ C[mkt] = s; C.ts[mkt] = now; return s; }   // [S2012]
+    if(C[mkt]) return C[mkt];   // [S2012] stale 폴백
+    const sv = this._loadDashCache(); return (sv && sv.data && sv.data._extra && sv.data._extra.krBreadth && sv.data._extra.krBreadth[mkt]) || null;   // [S2012] 저장된 대시보드 값
+  },
+  // [S2012] McClellan(비율 조정 꼴 · StockCharts ChartSchool) — 날마다 RANA = (오른 − 내린) ÷ (오른 + 내린) × 1000 · 19일 EMA(0.10) − 39일 EMA(0.05) · 첫 EMA = 단순평균 · 쉰 날은 KRX 자료에 없음(거래일만 이어 셈)
+  //   days = [[날, 오름, 내림, 보합, 줄 수] …](날 차례) → { mo, prev, last: [날, 오름, 내림, 보합], d0(그림 첫 날), v(최근 120 거래일 · 소수 한 자리) } · 40 거래일 못 되면 null   // [S2012]
+  _mcClellan(days){   // [S2012]
+    const dd = Array.isArray(days) ? days.filter(x => Array.isArray(x) && x.length >= 4 && /^\d{8}$/.test(String(x[0])) && [1, 2, 3].every(k => Number.isFinite(x[k]) && x[k] >= 0)) : [];   // [S2012]
+    if(dd.length < 40) return null;   // [S2012] 39 째 날부터 값 · 전날 값까지 40
+    const ra = dd.map(x => (x[1] + x[2]) > 0 ? (x[1] - x[2]) / (x[1] + x[2]) * 1000 : 0);   // [S2012]
+    const ema = (k, n) => { const o = []; let s = 0; for(let i = 0; i < n; i++) s += ra[i]; o[n - 1] = s / n; for(let i = n; i < ra.length; i++) o[i] = (ra[i] - o[i - 1]) * k + o[i - 1]; return o; };   // [S2012]
+    const e19 = ema(0.10, 19), e39 = ema(0.05, 39), mo = [];   // [S2012]
+    for(let i = 38; i < ra.length; i++) mo.push(e19[i] - e39[i]);   // [S2012]
+    const tail = mo.slice(-120), x = dd[dd.length - 1];   // [S2012]
+    return { mo: mo[mo.length - 1], prev: mo[mo.length - 2], last: [String(x[0]), x[1], x[2], x[3]], d0: String(dd[dd.length - tail.length][0]), v: tail.map(v => Math.round(v * 10) / 10) };   // [S2012]
+  },
+  // [S2012] 홈 KOSPI 모달 '📊 시장 폭 · McClellan' 줄(안 A · 사용자 2026-12-17 17:36 'A로 가자') — 시장마다 칸: 값 · 오른/내린/보합 · 최근 거래일 그림(0 위 빨강 · 아래 파랑 옅게 · 점선 ±50) · 읽기 도움 · 판정 아님 · 성적 주장 없음
+  _krBreadthRow(extra){   // [S2012]
+    const kb = (extra && extra.krBreadth) || {}, UP = 'var(--up,#e03131)', DN = 'var(--down,#1971c2)';   // [S2012]
+    const f1 = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1), md = d => { const t = String(d).replace(/\D/g, ''); return t.slice(4, 6) + '-' + t.slice(6, 8); };   // [S2012]
+    const ok = s => !!(s && Number.isFinite(s.mo) && Array.isArray(s.v) && s.v.length >= 2 && s.v.every(Number.isFinite) && Array.isArray(s.last) && s.last.length >= 4);   // [S2012]
+    const chart = (s, id) => { const w = 300, h = 64, R = Math.max(110, Math.ceil(Math.max(...s.v.map(Math.abs)) / 10) * 10), y = v => (h / 2 - v / R * (h / 2 - 3)).toFixed(1), x = i => (i * (w - 1) / (s.v.length - 1)).toFixed(1);   // [S2012]
+      const pts = s.v.map((v, i) => x(i) + ',' + y(v)).join(' '), area = '0,' + y(0) + ' ' + pts + ' ' + x(s.v.length - 1) + ',' + y(0);   // [S2012]
+      const grid = [50, -50].map(g => `<line x1="0" x2="${w}" y1="${y(g)}" y2="${y(g)}" stroke="var(--text3)" stroke-opacity=".45" stroke-width=".8" stroke-dasharray="3 3"/><text x="2" y="${(+y(g) + (g > 0 ? -2 : 8)).toFixed(1)}" font-size="7" fill="var(--text3)">${g > 0 ? '+50' : '−50'}</text>`).join('');   // [S2012]
+      return `<svg class="krb-chart" viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" style="display:block;margin-top:6px"><defs><clipPath id="${id}u"><rect x="0" y="0" width="${w}" height="${y(0)}"/></clipPath><clipPath id="${id}d"><rect x="0" y="${y(0)}" width="${w}" height="${h}"/></clipPath></defs>`   // [S2012]
+        + `<polygon points="${area}" fill="${UP}" fill-opacity=".16" clip-path="url(#${id}u)"/><polygon points="${area}" fill="${DN}" fill-opacity=".16" clip-path="url(#${id}d)"/><line x1="0" x2="${w}" y1="${y(0)}" y2="${y(0)}" stroke="var(--text3)" stroke-opacity=".7" stroke-width=".8"/>${grid}`   // [S2012]
+        + `<polyline points="${pts}" fill="none" stroke="var(--text2)" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><div style="display:flex;justify-content:space-between;font-size:9.5px;color:var(--text3);margin-top:2px"><span>${md(s.d0)}</span><span>${md(s.last[0])}</span></div>`; };   // [S2012]
+    const item = (m, nm) => { const s = kb[m];   // [S2012]
+      if(!ok(s)) return `<div class="fj-item krb-item" data-mkt="${m}"><div class="fj-top"><span class="fj-name">🧮 ${nm}</span><span class="fj-score" style="color:var(--text3);font-weight:600">—</span></div><div class="fj-sub">자료를 아직 못 받았어요(KRX · 다음 영업일 아침에 올라옴)</div></div>`;   // [S2012]
+      return `<div class="fj-item krb-item" data-mkt="${m}"><div class="fj-top"><span class="fj-name">🧮 ${nm}</span><span class="fj-score" style="color:${s.mo >= 0 ? UP : DN}">${f1(s.mo)}</span></div>`   // [S2012]
+        + `<div class="fj-sub"><b style="color:${UP}">오른 ${+s.last[1]}</b> · <b style="color:${DN}">내린 ${+s.last[2]}</b> · 보합 ${+s.last[3]} <span style="color:var(--text3)">(${md(s.last[0])}${Number.isFinite(s.prev) ? ' · 전날 ' + f1(s.prev) : ''})</span></div>${chart(s, 'krb' + m)}</div>`; };   // [S2012]
+    const ref = ok(kb.kospi) ? kb.kospi : (ok(kb.kosdaq) ? kb.kosdaq : null);   // [S2012]
+    return `<div class="fmd-row krb-row"><div class="fmd-label">📊 시장 폭 · McClellan${ref ? ` <span style="font-weight:500;color:var(--text3)">(KRX · ${md(ref.last[0])} 장 기준)</span>` : ''}</div><div class="fmd-judge">${item('kospi', '코스피')}${item('kosdaq', '코스닥')}</div>`   // [S2012]
+      + `<div class="fmd-text" style="font-size:11px;color:var(--text2);margin-top:8px">0 위 = 오른 종목 쪽 흐름이 우세(19일 EMA > 39일 EMA) · 0 아래 = 내린 종목 쪽 · 그림 = 최근 ${ref ? ref.v.length : 120} 거래일 · 점선 ±50</div>`   // [S2012]
+      + `<div class="fmd-note" style="margin-top:8px">💡 <b>읽기 도움 · 판정 아님 · 성적 주장 없음</b> — 셈: 날마다 (오른 − 내린) ÷ (오른 + 내린) × 1000 의 19일 EMA − 39일 EMA(StockCharts ChartSchool 꼴) · 자료: KRX 일별매매정보(유가증권 · 코스닥 · 다음 영업일 아침에 올라옴)<br>ChartSchool 은 −50 아래에서 +50 위로 가는 큰 뒤집힘을 '폭 쏠림', −100 아래를 긴 내림의 조짐으로 적음 — 이 앱이 잰 것은 아님</div></div>`;   // [S2012]
   },
 
   // ── [S476] 주요 경제지표 발표일·수치 (워커 /macro/calendar, KV 6h) ──
@@ -5065,7 +5118,7 @@ const SX={
         <div class="fmd-row"><div class="fmd-label">📊 데이터</div>
           <div class="fmd-text fmd-dim">KOSPI 데이터를 불러오지 못했습니다.</div>
         </div>
-      `;
+      ` + this._krBreadthRow(extra);   // [S2012] 📊 시장 폭 줄은 KOSPI 125일 자료가 없어도 보임
     }
 
     // ── 주 지표 (KOSPI 125일 상대 분석) ──
@@ -5191,6 +5244,7 @@ const SX={
         </div>`;
     }
 
+    const brRow = this._krBreadthRow(extra);   // [S2012] 📊 시장 폭 · McClellan 줄 — 국내 지수 요약 뒤 · 해석 기준 앞
     return `
       <div class="fmd-row"><div class="fmd-label">📊 KOSPI 125일 상대 분석</div>
         <div class="fmd-judge">${mainItems.join('')}</div>
@@ -5200,6 +5254,7 @@ const SX={
         <div class="fmd-judge">${relItems.join('')}</div>
       </div>` : ''}
       ${idxSummary}
+      ${brRow /* [S2012] 📊 시장 폭 · McClellan */}
       <div class="fmd-row"><div class="fmd-label">📏 해석 기준 (상위 % = 125일 중 현재 위치)</div>
         <div class="fmd-text" style="font-size:11px;color:var(--text2);margin-bottom:6px">📈 <b>KOSPI 추세</b> — 125일 평균 대비 괴리율의 상대 위치</div>
         <div class="fmd-text">
