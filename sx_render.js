@@ -31176,7 +31176,7 @@ function _renderAnalTfChips(){
   // [S1969] 📈 출처 글 — KR 60분일 때만 '야후 · 20분 늦음'(TF 줄 오른쪽 · 작은 회색 · 시안 A · 사용자 2026-11-30 13:24)
   const sEl = document.getElementById('analTfSrc');
   //   [S1975] 📈 US 60분 = '야후 · 뉴욕 시각'(봉 시각이 뉴욕 현지 · 지연 시간은 안 적음 — 야후 안내에 NYSE 가 없음 · 시안 A · 사용자 2026-12-03 20:06)
-  if(sEl){ const _t = (_analTF === '60m') ? (mkt === 'kr' ? '야후 · 20분 늦음' : (mkt === 'us' ? '야후 · 뉴욕 시각' : '')) : ''; sEl.textContent = _t; sEl.style.display = _t ? '' : 'none'; }   // [S1975] 시장마다 글
+  if(sEl){ const _t = (_analTF === '60m') ? (mkt === 'kr' ? '야후 · 20분 늦음' : (mkt === 'us' ? '야후 · 뉴욕 시각' : '')) : ((_analTF === '240m') ? (mkt === 'kr' ? '야후 · 20분 늦음 · 종가는 일봉으로 맞춤' : (mkt === 'us' ? '야후 · 뉴욕 시각' : '')) : ''); sEl.textContent = _t; sEl.style.display = _t ? '' : 'none'; }   // [S1975] 시장마다 글 · [S2015] 📈 4시간(KR '야후 · 20분 늦음 · 종가는 일봉으로 맞춤' · US '야후 · 뉴욕 시각' · 칩 줄 아래 한 줄 — 시안 C)
 }
 
 // TF 전환 핸들러
@@ -31220,7 +31220,7 @@ async function _fetchMultiTfBackground(stock){
                         //   클라 폴백 ~35행 복원의 부산물이었음(오진 정정). 워커 S1240 파서 내성 배포 후 월 400 정상
                         //   공급 실측(005930: 438봉). 주·월 모두 _btTargetBars(400) 경유로 S1230-P4 정합 회복.
                         //   ⚠ 배포 순서: workers_v9.js 먼저 — 구워커에 월400을 던지면 35봉 증상 재현.
-                        : (k==='60m' && (mkt==='kr' || mkt==='us')) ? ((typeof _btTargetBars==='function')?_btTargetBars(mkt,k):600)   // [S1978] 🔁 KR · US 60분 미리 받기 = 칩 누를 때와 같은 봉 수(600 · 야후 60분봉은 봉 수를 늘려도 한 번 받기 · 한투 키 조건 걷음 — S1969 뒤 KR 60분은 야후) · 사용자 2026-12-04 21:02 '2번 추천대로 할게' · 코인 분봉 · 일봉은 아래 옛 줄 그대로(업비트 200봉씩 · S1230-P4)
+                        : ((k==='60m' || k==='240m') && (mkt==='kr' || mkt==='us')) ? ((typeof _btTargetBars==='function')?_btTargetBars(mkt,k):600)   // [S1978] 🔁 KR · US 60분 미리 받기 = 칩 누를 때와 같은 봉 수(600 · 야후 60분봉은 봉 수를 늘려도 한 번 받기 · 한투 키 조건 걷음 — S1969 뒤 KR 60분은 야후) · 사용자 2026-12-04 21:02 '2번 추천대로 할게' · 코인 분봉 · 일봉은 아래 옛 줄 그대로(업비트 200봉씩 · S1230-P4) · [S2015] 📈 KR · US 4시간도 칩 누를 때와 같은 봉 수(야후 60분 한 번 받기 · KR 은 일봉 한 번 더)
                         : ((mkt==='kr' && window._kisEnabled) ? 500 : 200);
 
   // 기본 TF는 runAnalysis에서 처리하므로 제외
