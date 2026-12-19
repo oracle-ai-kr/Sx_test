@@ -988,9 +988,50 @@ async function _sxYf60Bt(code, mk, count, vintage){   // BT 꼴 {t, date, o, h, 
   _btCandleCache[ck] = { data: rows, ts: Date.now() };
   return rows.slice(-count); }
 
+// [S2015] 📈 4시간봉(KR · US) = 야후 60분봉(_sxYf60)을 장 시작부터 4시간씩 하루 두 봉으로 합침 — 정규장만(사용자 2026-12-19 10:21 '정규장으로 정하자') · 분석탭 차트(sx_screener.html fetchCandles)와 카드(btFetchCandlesKR · btFetchCandlesYF)가 같은 함수
+//   〔자르기〕 KR 09:00 ~ 13:00 · 13:00 ~ 15:30 · US 09:30 ~ 13:30 · 13:30 ~ 16:00(뉴욕 현지) — 오후 봉은 짧음(트레이딩뷰 도움말 'How bars are built' 꼴) · 봉 이름 = 시작 시각 · 반일장은 오전 봉 하나
+//   〔KR 종가〕 야후 KR 60분은 지난 날 15시 종가 단일가 봉이 없다(offline/d1h1) → 지난 날(KST 오늘 앞) 오후 봉 종가 = 그날 일봉 종가(네이버 · btFetchCandlesKR 일봉) · 고 · 저는 그 값까지 넓힘
+//     15시대 진짜 고 · 저는 모름 · 거래량은 야후 그대로 · 일봉을 못 받거나 그날 일봉이 없으면 야후 값 그대로 · 오늘 봉은 안 건드림 — (가) 사용자 2026-12-19 10:41 · 출처 글 '종가는 일봉으로 맞춤'
+//   〔막기〕 그날 야후 첫 봉 시가 = 일봉 시가이고 야후 하루 고 · 저가 일봉 고 · 저 안에 있을 때만 맞춤 — 야후 60분 = 원주가 · 일봉 = 수정주가인 날은 오후 봉만 눈금이 달라져 가짜 튐이 생김(offline/d1h1 · offline/s2015/src/guard · 사용자 2026-12-19 12:10 '그렇게해줘') · 못 맞춘 날은 야후 값 그대로
+//   〔첫 날〕 받은 60분의 첫 날이 장 시작 봉부터가 아니면 그날을 버림(반쪽 봉 막기) · 60분은 count × 3(US 3.5) + 14 봉을 한 번에 받음
+function _sxYf240Key(date, mk){ const m = (+date.slice(11, 13)) * 60 + (+date.slice(14, 16)), d = date.slice(0, 10);
+  return (mk === 'us') ? (d + (m < 810 ? ' 09:30' : ' 13:30')) : (d + (m < 780 ? ' 09:00' : ' 13:00')); }
+function _sxYf240Agg(rows, mk){ const out = [], open0 = (mk === 'us') ? '09:30' : '09:00';
+  const d0 = rows.length ? rows[0].date.slice(0, 10) : '', drop0 = rows.length > 0 && rows[0].date.slice(11, 16) !== open0;
+  rows.forEach(function(r){ if(drop0 && r.date.slice(0, 10) === d0) return;
+    const k = _sxYf240Key(r.date, mk), pv = out.length ? out[out.length - 1] : null;
+    if(pv && pv.date === k){ pv.high = Math.max(pv.high, r.high); pv.low = Math.min(pv.low, r.low); pv.close = r.close; pv.volume += r.volume; return; }
+    out.push({ date: k, open: r.open, high: r.high, low: r.low, close: r.close, volume: r.volume }); });
+  return out; }
+function _sxYf240Today(){ try{ return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }); }catch(_e){ return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); } }
+function _sxYf240FixKr(bars, daily){ const dd = {}, today = _sxYf240Today(), eq = function(p, q){ return Math.abs(p - q) <= Math.abs(q) * 1e-9; }; let n = 0;
+  (daily || []).forEach(function(x){ const k = String(x.t || x.date || '').replace(/^(\d{4})-?(\d{2})-?(\d{2}).*$/, '$1-$2-$3'), o = +(x.o != null ? x.o : x.open), h = +(x.h != null ? x.h : x.high), l = +(x.l != null ? x.l : x.low), c = +(x.c != null ? x.c : x.close);
+    if(o > 0 && h > 0 && l > 0 && c > 0) dd[k] = { o: o, h: h, l: l, c: c }; });
+  bars.forEach(function(b, i){ const d = b.date.slice(0, 10), x = dd[d], a = i > 0 ? bars[i - 1] : null;
+    if(b.date.slice(11) !== '13:00' || !(d < today) || !x || !a || a.date !== d + ' 09:00') return;
+    if(!eq(a.open, x.o) || Math.max(a.high, b.high) > x.h * (1 + 1e-9) || Math.min(a.low, b.low) < x.l * (1 - 1e-9)) return;   // 막기 — 눈금이 같은 날만
+    if(b.close !== x.c) n++; b.close = x.c; if(x.c > b.high) b.high = x.c; if(x.c < b.low) b.low = x.c; });
+  return n; }
+async function _sxYf240(code, mk, count, vintage){   // 스크리너 꼴 {date, open, high, low, close, volume} · 없으면 null
+  mk = (mk === 'us') ? 'us' : 'kr'; count = count || 600;
+  const h = await _sxYf60(code, mk, Math.ceil(count * (mk === 'us' ? 3.5 : 3)) + 14, vintage);
+  if(!h || !h.length) return null;
+  const bars = _sxYf240Agg(h, mk);
+  if(mk === 'kr' && bars.length){ try{ const d = await btFetchCandlesKR(code, 'day', Math.ceil(bars.length / 2) + 10, vintage); _sxYf240FixKr(bars, d); }catch(_e){} }
+  return bars.slice(-count); }
+async function _sxYf240Bt(code, mk, count, vintage){   // BT 꼴 {t, date, o, h, l, c, v} · 5분 캐시(_btCandleCache · 봉 수 모자라면 다시)
+  const ck = 'yf240_' + mk + '_' + code + _btVinKey(vintage);
+  if(_btCandleCache[ck] && Date.now() - _btCandleCache[ck].ts < 300000 && _btCandleCache[ck].data.length >= count) return _btCandleCache[ck].data.slice(-count);
+  const r = await _sxYf240(code, mk, count, vintage);
+  if(!r || r.length < 30) throw new Error('야후 4시간봉 부족 (' + (r ? r.length : 0) + '봉)');
+  const rows = r.map(function(x){ return { t: x.date, date: x.date, o: x.open, h: x.high, l: x.low, c: x.close, v: x.volume }; }).filter(_btIsValidCandle);
+  _btCandleCache[ck] = { data: rows, ts: Date.now() };
+  return rows.slice(-count); }
+
 async function btFetchCandlesYF(code, tf, count, vintage){
   tf = tf||'day';
-  if(tf === '60m') return _sxYf60Bt(code, /^\d{6}$/.test(code) ? 'kr' : 'us', count, vintage);   // [S1969] 📈 60분 = 야후 60분봉(옛: 맵에 60분이 없어 일봉 '1d' 를 60분 자리에 줬다)
+  if(tf === '60m') return _sxYf60Bt(code, /^\d{6}$/.test(code) ? 'kr' : 'us', count, vintage);
+  if(tf === '240m') return _sxYf240Bt(code, /^\d{6}$/.test(code) ? 'kr' : 'us', count, vintage);   // [S2015] 📈 4시간 = 야후 60분 합침(옛: 맵에 4시간이 없어 일봉 '1d' 를 4시간 자리에 줬다)   // [S1969] 📈 60분 = 야후 60분봉(옛: 맵에 60분이 없어 일봉 '1d' 를 60분 자리에 줬다)
   const yfTf = {day:'1d',week:'1wk',month:'1mo'}[tf]||'1d';
   const _vk = _btVinKey(vintage);   // [S1076]
   //   vintage 시 창을 넓힘 — 과거 기준일에서 다시 count봉을 뒤로 확보해야 하므로 5y로는 모자랄 수 있음.
@@ -1177,7 +1218,8 @@ function _btNormalizeRows(rows){
 // S93: 국내주식 KIS 우선 → 네이버 폴백 (스크리너 fetchCandles와 동일 소스)
 async function btFetchCandlesKR(code, tf, count, vintage){
   tf = tf||'day';
-  if(tf === '60m') return _sxYf60Bt(code, 'kr', count, vintage);   // [S1969] 📈 KR 60분 = 야후 60분봉(옛: 한투는 일 · 주 · 월만 · 네이버 맵에 60분이 없어 일봉을 60분 자리에 줬다)
+  if(tf === '60m') return _sxYf60Bt(code, 'kr', count, vintage);
+  if(tf === '240m') return _sxYf240Bt(code, 'kr', count, vintage);   // [S2015] 📈 KR 4시간 = 야후 60분 합침 · 지난 날 오후 봉 종가 = 일봉 종가(옛: 네이버 맵에 4시간이 없어 일봉을 4시간 자리에 줬다)   // [S1969] 📈 KR 60분 = 야후 60분봉(옛: 한투는 일 · 주 · 월만 · 네이버 맵에 60분이 없어 일봉을 60분 자리에 줬다)
   const cacheKey = `kr_kis_${code}_${tf}${_btVinKey(vintage)}`;   // [S1076]
   if(_btCandleCache[cacheKey] && Date.now()-_btCandleCache[cacheKey].ts<300000 && _btCandleCache[cacheKey].data.length>=count)
     return _btCandleCache[cacheKey].data.slice(-count);   // [S641] 캐시 봉수<요청봉수면 재fetch (count 미포함 키 → 짧은 캐시 재사용 버그 차단)
