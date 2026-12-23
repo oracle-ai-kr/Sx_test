@@ -1,0 +1,42 @@
+# [S2021] 시즌2 여섯 탭 장부 자료 — 시즌1 단기매매 카드 엔진을 그대로 돌려 워커로 보냄(PREREG_S2021_tabrunner.md · [S2022] PREREG_S2022_tabledger.md)
+#   옛 'SX Autotrade Signals' 와 따로 돈다. 시크릿은 같은 둘(SX_WORKER_BASE · SX_AT_KEY).
+#   [S2022] 평소엔 워커가 새 봉이 끝날 때마다 깨움(국내 15:45 뒤 · 코인은 봉이 끝나고 8분 뒤 · 미국 06:20 KST 뒤) — 아래 예약은 그게 빠졌을 때만 일함(같은 봉이면 안 보냄)
+#   드는 파일: offline/at_tabs_s2022.sh · offline/tab_run_s2022.js · offline/tab_runner_s2021.js · offline/snap_builder_s940.js · snap_{kr,us,coin}.json(종목 명단) · 앱 js(러너 FILES)
+name: SX Tab Ledger
+
+on:
+  schedule:
+    # 분을 정각에서 비켜 둠(GitHub 예약이 정각에 몰려 밀리거나 빠짐). 한 번 빠져도 다음 실행이 지난 거래를 같이 실어 보냄.
+    - cron: '23 11 * * 1-5'            # KR  20:23 KST — 국내 봉은 워커가 정규장 값으로 고친 것([S2022])
+    - cron: '23 22 * * 1-5'            # US  07:23 KST(화~토) — 미국 장이 끝난 뒤
+    - cron: '13 0 * * *'               # 코인 일봉 + 4시간 09:13 KST
+    - cron: '13 4,8,12,16,20 * * *'    # 코인 4시간 13:13 · 17:13 · 21:13 · 01:13 · 05:13 KST
+  workflow_dispatch:
+    inputs:
+      markets:
+        description: '돌릴 시장(쉼표: kr,us,coin,coin4h)'
+        required: false
+        default: 'kr,us,coin,coin4h'
+
+concurrency:
+  group: sx-tab-ledger
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tabs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run Season 1 card engine and push tab ledger data
+        env:
+          WORKER_BASE: ${{ secrets.SX_WORKER_BASE }}
+          AT_KEY: ${{ secrets.SX_AT_KEY }}
+          MARKETS: ${{ github.event_name != 'schedule' && (github.event.inputs.markets || 'kr,us,coin,coin4h') || github.event.schedule == '23 11 * * 1-5' && 'kr' || github.event.schedule == '23 22 * * 1-5' && 'us' || github.event.schedule == '13 0 * * *' && 'coin,coin4h' || 'coin4h' }}
+        run: bash offline/at_tabs_s2022.sh
