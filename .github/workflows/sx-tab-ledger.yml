@@ -1,7 +1,7 @@
-# [S2021] 시즌2 여섯 탭 장부 자료 — 시즌1 단기매매 카드 엔진을 그대로 돌려 워커로 보냄(PREREG_S2021_tabrunner.md · [S2022] PREREG_S2022_tabledger.md)
+# [S2021] 시즌2 여섯 탭 장부 자료 — 시즌1 단기매매 카드 엔진을 그대로 돌려 워커로 보냄(PREREG_S2021_tabrunner.md · [S2022] PREREG_S2022_tabledger.md · [S2023] PREREG_S2023_siglog.md)
 #   옛 'SX Autotrade Signals' 와 따로 돈다. 시크릿은 같은 둘(SX_WORKER_BASE · SX_AT_KEY).
 #   [S2022] 평소엔 워커가 새 봉이 끝날 때마다 깨움(국내 15:45 뒤 · 코인은 봉이 끝나고 8분 뒤 · 미국 06:20 KST 뒤) — 아래 예약은 그게 빠졌을 때만 일함(같은 봉이면 안 보냄)
-#   드는 파일: offline/at_tabs_s2022.sh · offline/tab_run_s2022.js · offline/tab_runner_s2021.js · offline/snap_builder_s940.js · snap_{kr,us,coin}.json(종목 명단) · 앱 js(러너 FILES)
+#   드는 파일: offline/at_tabs_s2023.sh · offline/tab_run_s2023.js · offline/univ_kr.json(국내 명단 500 · [S2023]) · offline/tab_run_s2022.js · offline/tab_runner_s2021.js · offline/snap_builder_s940.js · snap_{us,coin}.json(종목 명단) · 앱 js(러너 FILES)
 name: SX Tab Ledger
 
 on:
@@ -39,4 +39,4 @@ jobs:
           WORKER_BASE: ${{ secrets.SX_WORKER_BASE }}
           AT_KEY: ${{ secrets.SX_AT_KEY }}
           MARKETS: ${{ github.event_name != 'schedule' && (github.event.inputs.markets || 'kr,us,coin,coin4h') || github.event.schedule == '23 11 * * 1-5' && 'kr' || github.event.schedule == '23 22 * * 1-5' && 'us' || github.event.schedule == '13 0 * * *' && 'coin,coin4h' || 'coin4h' }}
-        run: bash offline/at_tabs_s2022.sh
+        run: bash offline/at_tabs_s2023.sh
