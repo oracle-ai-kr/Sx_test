@@ -1066,7 +1066,7 @@ async function btFetchCandlesYF(code, tf, count, vintage){
     o:q.open?.[i]||0, h:q.high?.[i]||0, l:q.low?.[i]||0,
     c:q.close?.[i]||0, v:q.volume?.[i]||0,
   })).filter(_btIsValidCandle);
-  const _rows = _btVinClip(rows, vintage);   // [S1076] 무인자면 rows와 동일 참조
+  const _r0 = _btVinClip(rows, vintage), _rows = (typeof _sxYfJoin === 'function') ? _sxYfJoin(_r0, tf) : _r0;   // [S1076] 무인자면 rows와 동일 참조 · [S2032] 이번 주(달)를 두 줄로 주면 한 봉으로
   if(_rows.length<30) throw new Error(`캔들 데이터 부족 (${_rows.length}봉)`);
   _btCandleCache[cacheKey] = {data:_rows, ts:Date.now()};
   return _rows.slice(-count);

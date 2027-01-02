@@ -30,6 +30,7 @@ let WORKER_BASE = '';
 let currentMarket = 'kr';
 let currentTrendMa = { s:5, l:9 }; // [S634] 분석탭 단기추세매매 MA(config.trendMa) — kNN 디데이 동기화
 let currentTF = 'day';
+let _doneBars = false;   // [S2032] 주 · 월봉에서 아직 안 끝난 마지막 봉을 뺌
 // [S992] _purpleMarkerMode 삭제 — 매수마커 ▲ 필터 제거로 고아(유일 소비처였음).
 let scanMarket = '전체';
 let activeFilters = [];
@@ -677,6 +678,8 @@ async function fetchCandles(code, count, _retry) {
     if (!raw || !raw.length) return null;
     // [SAFETY-SORT] 모든 데이터 소스에 대해 시간 오름차순 보장
     raw.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    if (currentMarket === 'us') raw = _sxYfJoin(raw, currentTF);   // [S2032]
+    if (_doneBars) { const _lb = raw[raw.length - 1]; if (_sxBarOpen(_lb.date, currentTF, currentMarket, Date.now())) { raw = raw.slice(0, -1); raw._lc = _lb.close; if (!raw.length) return null; } }   // [S2032] _lc = 지금 값(목록에 적는 현재가)
     candleCache[cacheKey] = { ts: Date.now(), data: raw };
     // [WEAK-3 FIX] 캐시 GC (Worker 환경 — 인라인 구현; 100개 상한, TTL 10분)
     try{
@@ -2284,6 +2287,7 @@ function _slimResults(arr) {
     _disclosureKw: s._disclosureKw || null,
     _foreignExhaustion: s._foreignExhaustion || 0,
     _openChangeRate: s._openChangeRate || 0,
+    _noDay: s._noDay || 0,   // [S2032]
     // [S244] 워치리스트 보조 필터용 ind 직렬화 — 워치리스트 모드에서만 추가 (일반 스캔은 트래픽 절약)
     //   〔정책〕 _wlExtractInd가 r._ind 우선 추출. 6종 필터(MA정배열/MA20위/RSI50/거래량/MACD/캔들) 평가 가능.
     //   〔fallback〕 indicators 객체 구조 변동 가능성 — 여러 경로 시도 후 ?? null
@@ -2391,7 +2395,7 @@ async function startScan(config) {
   // config에서 상태 주입
   WORKER_BASE = config.WORKER_BASE;
   currentMarket = config.currentMarket;
-  currentTF = config.currentTF;
+  currentTF = config.currentTF; _doneBars = !!config.doneBars && (currentTF === 'week' || currentTF === 'month');   // [S2032]
   currentTrendMa = (config.trendMa && +config.trendMa.s>=1 && +config.trendMa.l>+config.trendMa.s) ? { s:+config.trendMa.s, l:+config.trendMa.l } : { s:5, l:9 }; // [S634]
   // [S440/S442] RS용 지수 시계열 — 스캔당 1회만 fetch해 sym별 캐시(일봉만). 국내는 코스피·코스닥 둘 다. 실패해도 스캔 계속.
   _wkrIndexCache = {};
@@ -2629,7 +2633,8 @@ async function startScan(config) {
     //   🍳 킬스위치 OFF(config.recipeOn=false)면 200 자동 복귀 — 지반 승격이 킬스위치와 연동. 정밀조건(kNN)의 600/700은 상위 유지.
     //   트래픽: kr(oracle)·us 2배 payload / coin은 S655 페이지네이션 2호출(+120ms). KIS ON kr은 기존 500 유지(이미 상위).
     const _recipeDeep = (currentTF === 'day') && (typeof self !== 'undefined' && self.SX_RECIPE_REBOUND !== false);
-    const _scCount = _needPrecision
+    const _scCount = (currentTF === 'week' || currentTF === 'month') ? 400   // [S2032] 분석 화면의 주 · 월봉과 같은 봉 수(_btTargetBars)
+      : _needPrecision
       ? 600   // [S1230-P6] KIS 700 폐지 — 전 경로 600 정합(캔들 소스 네이버 단일화 · _btTargetBars 동일)
       : (_recipeDeep
           ? ((currentMarket === 'kr' && _kisEnabled) ? 500 : 400)
@@ -2865,12 +2870,13 @@ async function startScan(config) {
                 volume: lastCandle.volume
               };
               if (lastCandle.foreignExhaustion > 0) s._foreignExhaustion = lastCandle.foreignExhaustion;
-              if (lastCandle.open > 0 && s.price > 0) s._openChangeRate = ((s.price - lastCandle.open) / lastCandle.open) * 100;
+              if (currentTF !== 'week' && currentTF !== 'month' /* [S2032] */ && lastCandle.open > 0 && s.price > 0) s._openChangeRate = ((s.price - lastCandle.open) / lastCandle.open) * 100;
             }
             if (s.price === 0 && indicators._advanced) {
               const adv = indicators._advanced;
-              if (adv.price) s.price = adv.price;
-              if (adv.rows && adv.rows.length >= 2) {
+              if (adv.price) s.price = candles._lc || adv.price;   // [S2032]
+              if ((currentTF === 'week' || currentTF === 'month') && s.price > 0 && !s.changeRate) s._noDay = 1;   // [S2032] 오늘 등락을 모름
+              if (currentTF !== 'week' && currentTF !== 'month' /* [S2032] 주 · 월봉의 등락 · 거래량을 오늘 것으로 적지 않음 */ && adv.rows && adv.rows.length >= 2) {
                 const last = adv.rows[adv.rows.length - 1], prev = adv.rows[adv.rows.length - 2];
                 if (!s.price && last.close) s.price = last.close;
                 if (s.changeRate === 0 && prev.close > 0) s.changeRate = ((last.close - prev.close) / prev.close) * 100;
@@ -3319,7 +3325,8 @@ async function startScan(config) {
             if (candles && candles.length >= 2) {
               const last = candles[candles.length - 1];
               const prev = candles[candles.length - 2];
-              if (last.close && !s.price) s.price = last.close;
+              if (last.close && !s.price) s.price = candles._lc || last.close;   // [S2032]
+              if (currentTF === 'week' || currentTF === 'month') { if (!s.changeRate) s._noDay = 1; return; }   // [S2032]
               if (prev.close && last.close && !s.changeRate) s.changeRate = ((last.close - prev.close) / prev.close) * 100;
               if (last.volume && !s.volume) s.volume = last.volume;
               if (last.close && last.volume && !s.tradeAmount) s.tradeAmount = (last.close * last.volume) / 1000000;
@@ -3329,16 +3336,7 @@ async function startScan(config) {
       }
     }
 
-    // 공시 키워드 필터
-    if (!_scanAbort && currentMarket === 'kr') {
-      const discFilter = getFilter('disclosure_filter');
-      if (discFilter && discFilter.value === true) {
-        self.postMessage({ type: 'progress', current: total, total, name: `공시 검증 중... (${searchResults.length}종목)` });
-        searchResults = await filterByDisclosure(searchResults, (cur, tot) => {
-          self.postMessage({ type: 'progress', current: total, total, name: `공시 검증 ${cur}/${tot}...` });
-        });
-      }
-    }
+    // [S2032] 공시 기반 제외는 화면 쪽이 함(_sxDiscRun) — 여기 있던 길은 값이 true 일 때만 보고 부르는 함수도 없어 한 번도 안 돌았음
 
     // 완료
     const PARALLEL_LABEL = PARALLEL > 1 ? ' x' + PARALLEL : '';

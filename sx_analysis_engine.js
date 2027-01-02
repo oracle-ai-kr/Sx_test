@@ -5,6 +5,25 @@ const SXE = {}; // namespace
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
+// [S2032] 봉이 속한 주(월요일) · 달(1일) — 날짜는 'YYYYMMDD' · 'YYYY-MM-DD…' 둘 다 · 못 읽으면 null
+function _sxBarKey(date, tf) {   // [S2032]
+  const d = String(date || '').replace(/[^0-9]/g, '').slice(0, 8); if (d.length < 8) return null;   // [S2032]
+  const y = +d.slice(0, 4), mo = +d.slice(4, 6) - 1, t = Date.UTC(y, mo, +d.slice(6, 8)); if (!isFinite(t)) return null;   // [S2032]
+  return tf === 'month' ? Date.UTC(y, mo, 1) : t - ((new Date(t).getUTCDay() + 6) % 7) * 864e5; }   // [S2032]
+// [S2032] 마지막 주 · 월봉이 아직 안 끝났나 — 국내 = 그 주 금요일(그 달 마지막 평일) 15:45 · 미국 = 그날 21:00 UTC(겨울 마감 · 여름엔 한 시간 늦게 끝난 것으로 봄) · 코인 = 다음 주 월요일(다음 달 1일) 아침 9시
+//   금요일이나 월말이 휴장이면 그날 그 시각까지 안 끝난 것으로 봄(하루쯤 늦게 풀림 · 덜 끝난 봉을 끝났다고 하지는 않음)
+function _sxBarOpen(date, tf, mkt, now) {   // [S2032]
+  if (tf !== 'week' && tf !== 'month') return false; const k = _sxBarKey(date, tf); if (k == null) return false; const x = new Date(k), D = 864e5;   // [S2032]
+  const next = tf === 'week' ? k + 7 * D : Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 1); if (mkt === 'coin') return now < next;   // [S2032] 업비트 주 · 월봉은 00:00 UTC 에 바뀜
+  let last = tf === 'week' ? k + 4 * D : next - D; while (new Date(last).getUTCDay() % 6 === 0) last -= D;   // [S2032] 주말이면 앞 평일
+  return now < last + (mkt === 'us' ? 21 : 6.75) * 36e5; }   // [S2032]
+// [S2032] 야후 주 · 월봉은 이번 주(달) 안에서 오늘 것을 따로 한 줄로 줄 때가 있음 → 한 봉으로 합침 · 규칙 출처: yfinance utils.fix_Yahoo_returning_live_separate(Apache-2.0)
+function _sxYfJoin(rows, tf) {   // [S2032] 칸 이름은 high · h 둘 다
+  if ((tf !== 'week' && tf !== 'month') || !Array.isArray(rows) || rows.length < 2) return rows; const a = rows[rows.length - 2], b = rows[rows.length - 1], k = _sxBarKey(a.date || a.t, tf);   // [S2032]
+  if (k == null || k !== _sxBarKey(b.date || b.t, tf)) return rows; const s = 'c' in b, H = s ? 'h' : 'high', L = s ? 'l' : 'low', Z = s ? 'c' : 'close', V = s ? 'v' : 'volume', P = s ? 'o' : 'open';   // [S2032]
+  const same = a[P] === b[P] && a[H] === b[H] && a[L] === b[L] && a[Z] === b[Z] && a[V] === b[V], o = Object.assign({}, a);   // [S2032] 똑같은 줄이 두 번이면 하나만
+  if (!same) { o[H] = Math.max(a[H], b[H]); o[L] = Math.min(a[L], b[L]); o[Z] = b[Z]; o[V] = (+a[V] || 0) + (+b[V] || 0); } return rows.slice(0, -2).concat([o]); }   // [S2032]
+
 function sma(arr, period) {
   if (arr.length < period) return null;
   let sum = 0;

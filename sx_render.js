@@ -141,6 +141,7 @@ function _renderResultsCore(){
   if(!searchResults.length){
     // [헤더 고정] 빈 결과여도 헤더 버튼 영역은 항상 표시
     area.innerHTML = _buildResultHeaderHTML('<span style="color:var(--text3);font-size:11px;white-space:nowrap">검색 결과 없음</span>')
+      + ((typeof _sxDiscLine==='function')?_sxDiscLine():'')   // [S2032]
       + `<div class="result-empty">조건에 맞는 종목이 없습니다</div>`;
     updateResultBadge();
     // [FIX-1A] early-return 시에도 저장 (빈 결과 상태도 보존 의도라면 주석 처리)
@@ -165,7 +166,7 @@ function _renderResultsCore(){
   const arrow = (k)=> sortKey===k ? (sortDir==='desc'?'▼':'▲') : '';
   const sorted = (k)=> sortKey===k ? ' sorted' : '';
   const hasScore = filtered.some(s=>s._score!=null);
-  const scanTimeStr = _lastScanTime ? _sxScanTimeStr(_lastScanTime) : '';   // [S1983] 오늘이 아니면 날짜도
+  const scanTimeStr = [(typeof _sxResTfLbl==='function')?_sxResTfLbl():'', _lastScanTime ? _sxScanTimeStr(_lastScanTime) : ''].filter(Boolean).join(' · ');   // [S1983] 오늘이 아니면 날짜도 · [S2032] 무슨 봉으로 찾았는지
 
   // S99-3: Phase B — 5단 배지 → 통합판정 아이콘 필터
   // S103-fix7 Phase3-A-2: "대기" 값 폐지 (→ "회피"로 통합, 이미 avoid 매핑됨)
@@ -194,6 +195,7 @@ function _renderResultsCore(){
       <button class="btn-watchlist" onclick="_sxVib(12);toggleWatchlistView()">관심목록</button>
       <button class="btn-reset" onclick="_sxVib(15);clearSearchResults()">초기화</button>
     </div>
+    ${(typeof _sxDiscLine==='function')?_sxDiscLine():'' /* [S2032] */}
     ${_buildEnvBadgeHTML()}
     <!-- [S1583] 5단 배지 칩 행 철거 — 4축 등급 필터였다(S1581 변별 없음) -->
     <!-- [결과탭 검색] 종목명/코드 부분일치 검색창 — 5단 배지 아래, 결과 헤더 위 -->
@@ -346,7 +348,7 @@ if(typeof window!=='undefined') window._sxLitSignalsHtml = _sxLitSignalsHtml;
 
 function _renderStockRow(s){
   const realIdx = searchResults.indexOf(s);
-  const chg = _sxChg(s.changeRate);
+  const chg = _sxChg(s._noDay ? null : s.changeRate);   // [S2032] 모르는 등락을 0.00% 로 적지 않음
   // [S275] 미국 종목 USD 단위 표시 (네이버 호환: 가격 $X.XX, 거래대금 "115억 USD")
   //   배경: 사용자 요청 — 해외 종목 단위에 USD 붙여야 함 (네이버는 "115억 USD" 같은 표기)
   //   적용: s._mkt === 'us' 또는 currentMarket === 'us' (미러 미설정 시 대비)
@@ -354,7 +356,7 @@ function _renderStockRow(s){
   const priceStr = s.price > 0
     ? (_isUS ? `$${s.price.toFixed(2)}` : s.price.toLocaleString())
     : '—';
-  const chgStr = s.price > 0 ? chg.txt : '—';
+  const chgStr = s.price > 0 && !s._noDay /* [S2032] */ ? chg.txt : '—';
   // 거래대금: 미국은 _tradeAmountDisplay (네이버 raw "115억 USD") 우선, 없으면 fmtVol + USD 접미사
   const volStr = _isUS
     ? (s._tradeAmountDisplay || (s.tradeAmount > 0 ? `${fmtVol(s.tradeAmount)} USD` : '—'))
@@ -502,7 +504,7 @@ function saveSearchResults(){
     //     배지 영역 통째로 숨김 + 종목 라인 아이콘이 숫자(_score)로 폴백되는 현상 (수정됨)
     const slim = searchResults.map(s=>({
       code:s.code,name:s.name,market:s.market,sector:s.sector||'',
-      price:s.price,changeRate:s.changeRate,volume:s.volume,tradeAmount:s.tradeAmount,
+      price:s.price,changeRate:s.changeRate,volume:s.volume,tradeAmount:s.tradeAmount,_noDay:s._noDay||0,   // [S2032]
       marketCap:s.marketCap,foreignRatio:s.foreignRatio,volumeRatio:s.volumeRatio,
       _score:s._score,_action:s._action,_reasons:s._reasons,
       _smartTags:s._smartTags,_filterScore:s._filterScore,
@@ -568,7 +570,7 @@ function saveSearchResults(){
     // S109 bugfix: 현재 시장 키로 저장 (시장 전환 시 각자 보존)
     const key = (typeof searchResultsKey === 'function') ? searchResultsKey(currentMarket) : KEYS.SEARCH_RESULTS;
     const _st = (typeof _lastScanTime !== 'undefined' && _lastScanTime && !isNaN(_lastScanTime)) ? +_lastScanTime : Date.now();   // [S2031] 검색한 때 — 그릴 때마다 지금으로 바꾸면 어제 목록이 오늘 것처럼 보임
-    const payload = JSON.stringify({results:slim, sortKey, sortDir, ts:_st});
+    const payload = JSON.stringify({results:slim, sortKey, sortDir, ts:_st, tf:(typeof _resInfo!=='undefined'&&_resInfo)?_resInfo.tf:'day', dn:(typeof _resInfo!=='undefined'&&_resInfo&&_resInfo.done)?1:0, disc:(typeof _resInfo!=='undefined'&&_resInfo)?_resInfo.disc:null /* [S2032] */});
     // [FIX-LEAK] quota 에러 시 자동 청소 + 재시도 (검색 결과는 사용자 핵심 데이터)
     if(typeof _sxSafeSetItem === 'function'){
       _sxSafeSetItem(key, payload);
@@ -583,6 +585,7 @@ function saveSearchResults(){
 var openAnalysis = function(idx){
   const stock = searchResults[idx];
   if(!stock) return;
+  if(typeof _sxAnalTfOpen === 'function') _sxAnalTfOpen();   // [S2032]
   currentAnalStock = stock;
   // [S1970] 다른 종목이면 TF 캐시를 비운다 — 종전엔 분석 창을 닫을 때만(closeAnalysis) 비워서 '다음 ›'으로 넘기면 4시간 안 된 주 · 월 캐시를 다시 안 받아
   //   주봉 · 월봉 배지 · TF 칩 봉 수 · 일봉 칩 점이 첫 종목 값으로 남았다(전광판 점검 2026-12-01 · 삼성 → 에코프로비엠에 삼성 '↗️ 월봉 강세')
@@ -875,7 +878,7 @@ async function runAnalysis(stock){
       //   영향: 1분 TTL이라 모바일 데이터 부담 적음, 가격은 충분히 신선
       const CANDLE_CACHE_TTL = 60 * 1000;
       const _candleAge = stock._lastAnalCandlesTs ? Date.now() - stock._lastAnalCandlesTs : Infinity;
-      const _candleCacheValid = stock._lastAnalCandles && stock._lastAnalCandles.length > _analCount && _candleAge < CANDLE_CACHE_TTL;
+      const _candleCacheValid = stock._lastAnalCandles && stock._lastAnalCandles.length > _analCount && _candleAge < CANDLE_CACHE_TTL && stock._lastAnalCandlesTf === _analTF;   // [S2032] 다른 봉으로 받은 것을 다시 쓰지 않음
       let candles;
       if(_candleCacheValid){
         // [S228] 재사용 직전 무결성 재검증 — 비정상 봉만 제거 (전체 폐기 X, 캐시 효율 유지)
@@ -898,7 +901,7 @@ async function runAnalysis(stock){
         // [S342] 항상 timestamp 갱신 — 캐시 hit/miss 무관하게 fetch 직후엔 신선
         if(candles && candles.length > 0){
           stock._lastAnalCandles = candles;
-          stock._lastAnalCandlesTs = Date.now();
+          stock._lastAnalCandlesTs = Date.now(); stock._lastAnalCandlesTf = _analTF;   // [S2032]
         }
       }
       _analCandles = candles;
@@ -928,14 +931,14 @@ async function runAnalysis(stock){
           if(_lastBar && _lastBar.close > 0){
             const _kisLatestPrice = _lastBar.close;
             // 차이가 0.1% 이상이면 KIS 가격으로 덮어쓰기 (오차 보정)
-            if(stock.price <= 0 || Math.abs(stock.price - _kisLatestPrice) / _kisLatestPrice > 0.001){
+            if(stock.price <= 0 || stock._noDay /* [S2032] */ || Math.abs(stock.price - _kisLatestPrice) / _kisLatestPrice > 0.001){
               const _prevPrice = stock.price;
               stock.price = _kisLatestPrice;
               // 변동률 재계산 (전봉 close 기준)
               if(candles.length >= 2){
                 const _prevBar = candles[candles.length - 2];
                 if(_prevBar && _prevBar.close > 0){
-                  stock.changeRate = ((_kisLatestPrice - _prevBar.close) / _prevBar.close) * 100;
+                  stock.changeRate = ((_kisLatestPrice - _prevBar.close) / _prevBar.close) * 100; stock._noDay = 0;   // [S2032]
                 }
               }
               console.log(`[S342 PRICE-FIX] ${stock.code} 가격 보강: ${_prevPrice.toLocaleString()} → ${_kisLatestPrice.toLocaleString()}원 (${window._kisEnabled?'KIS':'Naver/KRX'} 최신 캔들)`);
@@ -968,10 +971,10 @@ async function runAnalysis(stock){
             if(_anStale()) return;   // [S1996] 더 새 분석이 시작됐으면 여기서 멈춤
             if(Array.isArray(_dR1970) && typeof _sxIsValidCandle === 'function') _dR1970 = _dR1970.filter(_sxIsValidCandle);
             const _dL1970 = (Array.isArray(_dR1970) && _dR1970.length) ? _dR1970[_dR1970.length - 1] : null;
-            if(_dL1970 && _dL1970.close > 0 && (!(stock.price > 0) || Math.abs(stock.price - _dL1970.close) / _dL1970.close > 0.001)){
+            if(_dL1970 && _dL1970.close > 0 && (!(stock.price > 0) || stock._noDay /* [S2032] */ || Math.abs(stock.price - _dL1970.close) / _dL1970.close > 0.001)){
               stock.price = _dL1970.close;
               const _dP1970 = (_dR1970.length >= 2) ? _dR1970[_dR1970.length - 2] : null;
-              if(_dP1970 && _dP1970.close > 0) stock.changeRate = ((_dL1970.close - _dP1970.close) / _dP1970.close) * 100;
+              if(_dP1970 && _dP1970.close > 0) { stock.changeRate = ((_dL1970.close - _dP1970.close) / _dP1970.close) * 100; stock._noDay = 0; /* [S2032] */ }
             }
             if(_dL1970 && _dL1970.close > 0 && _dL1970.volume > 0){ const _sv1970 = stock.volume || 0;
               if(_sv1970 === 0 || (_sv1970 > 0 && _dL1970.volume / _sv1970 > 10)){ stock.volume = _dL1970.volume; stock.tradeAmount = (_dL1970.close * _dL1970.volume) / 1000000; } }
@@ -985,10 +988,10 @@ async function runAnalysis(stock){
             if(_anStale()) return;   // [S1996] 더 새 분석이 시작됐으면 여기서 멈춤
             if(Array.isArray(_dR1983) && typeof _sxIsValidCandle === 'function') _dR1983 = _dR1983.filter(_sxIsValidCandle);   // [S1983]
             const _dL1983 = (Array.isArray(_dR1983) && _dR1983.length) ? _dR1983[_dR1983.length - 1] : null;   // [S1983]
-            if(_dL1983 && _dL1983.close > 0 && (!(stock.price > 0) || Math.abs(stock.price - _dL1983.close) / _dL1983.close > 0.001)){   // [S1983]
+            if(_dL1983 && _dL1983.close > 0 && (!(stock.price > 0) || stock._noDay /* [S2032] */ || Math.abs(stock.price - _dL1983.close) / _dL1983.close > 0.001)){   // [S1983]
               stock.price = _dL1983.close;   // [S1983]
               const _dP1983 = (_dR1983.length >= 2) ? _dR1983[_dR1983.length - 2] : null;   // [S1983]
-              if(_dP1983 && _dP1983.close > 0) stock.changeRate = ((_dL1983.close - _dP1983.close) / _dP1983.close) * 100;   // [S1983]
+              if(_dP1983 && _dP1983.close > 0) { stock.changeRate = ((_dL1983.close - _dP1983.close) / _dP1983.close) * 100; stock._noDay = 0; /* [S2032] */ }   // [S1983]
             }
           }catch(_e1983p){}   // [S1983] 못 받으면 목록 값 그대로(종전)
         }
@@ -1023,7 +1026,7 @@ async function runAnalysis(stock){
   //   배경: 스캔(예 일봉)으로 잡은 _scanResult를 분석탭에서 4시간으로 봐도 그대로 써서
   //         반등/반등전환/추세방향 점수가 스캔 TF에 고정되던 버그. 차트·지표·BT는 TF별 계산되는데
   //         이 점수만 안 바뀌어 불일치. _scanTF 일치 검사로 정확한 TF별 점수 보장.
-  let qs = (stock._scanResult && stock._scanResult._scanTF === _analTF) ? stock._scanResult : null;
+  let qs = (stock._scanResult && stock._scanResult._scanTF === _analTF && !(typeof _resInfo!=='undefined' && _resInfo && _resInfo.done) /* [S2032] 끝난 봉만으로 센 값은 이번 봉까지 보는 이 화면과 달라 다시 셈 */) ? stock._scanResult : null;
   if(!qs && indicators && indicators._advanced){
     qs = scrQuickScore(indicators._advanced.rows, _analTF, currentMarket);
   }
@@ -1056,7 +1059,7 @@ async function runAnalysis(stock){
     const _obsQ = qs ? [qs.score, qs.readyScore, qs.entryScore, qs.trendScore].map(function(v){ return v==null?null:Math.round(v); }) : null;
     const _obsS = {}; Object.keys(scores||{}).forEach(function(k){ if(typeof scores[k]==='number') _obsS[k]=Math.round(scores[k]); });
     const _obs = { seq:(stock._renderSeq=(stock._renderSeq||0)+1), t:new Date().toLocaleTimeString('ko-KR'),
-      code:stock.code, qsSrc:(stock._scanResult && stock._scanResult._scanTF===_analTF)?'scan':'calc',
+      code:stock.code, qsSrc:(stock._scanResult && qs===stock._scanResult /* [S2032] */)?'scan':'calc',
       q4:_obsQ, sc:_obsS, rows:(indicators&&indicators._advanced&&indicators._advanced.rows)?indicators._advanced.rows.length:0,
       bt:!!stock._btResult, dw:!!stock._disclosureItp };
     (window._sxRenderObs=window._sxRenderObs||[]).push(_obs); if(window._sxRenderObs.length>20) window._sxRenderObs.shift();
@@ -31212,7 +31215,7 @@ function _renderAnalTfChips(){
 function _setAnalTF(tf){
   if(!tf || tf === _analTF) return;
   _sxVib(10); // S103-fix5: 분석탭 TF 칩 전환
-  _analTF = tf;
+  _analTF = tf; if(typeof _analTFByScan !== 'undefined'){ _analTFByScan = false; _analTFPick = true; }   // [S2032] 사람이 고른 봉
   // [S354] SX_ANAL_TF 저장 폐기 — 분석탭은 항상 일봉으로 시작(마지막 TF 복원 안 함)
   _renderAnalTfChips();
 

@@ -917,6 +917,12 @@ const US_CONDITIONS = [
   ]},
 ];
 
+// [S2032] 봉마다 안 되는 조건 — 앞 묶음 = 일봉이 아니면 늘 0종목(지수 · 레시피 · 칸 규칙 · 단기 매매 카드가 일봉 기준) · 뒤 묶음 = 주 · 월봉에선 뜻이 달라짐(52주를 250봉으로 셈 · 칸과 레짐은 일봉 기준 · 전일대비)
+const SX_TF_DAY = { _recipe_detect: 1, _v2_signal: 1, _xmat_need: 1, rs_value: 1, xs_mom_top: 1 };   // [S2032]
+const SX_TF_NOWM = { knn_dday: 1, new_high_low: 1, struct_cell: 1, struct_regime: 1, volume_prev_ratio: 1 };   // [S2032]
+const SX_TF_NDAY = { period_change: 1, volume_avg20_ratio: 1, price_channel: 1 };   // [S2032] 이름은 'N일'인데 봉 개수로 세는 조건 — 주봉이면 N주
+function _sxCondDayOnly(id){ return !!SX_TF_DAY[id] || /^(_tab_|_rcp4_)/.test(String(id || '')); }   // [S2032]
+function _sxCondTfBad(id, tf){ if(!tf || tf === 'day') return false; return _sxCondDayOnly(id) || ((tf === 'week' || tf === 'month') && !!SX_TF_NOWM[id]); }   // [S2032]
 function getConditions(){ return currentMarket==='coin'?COIN_CONDITIONS:currentMarket==='us'?US_CONDITIONS:SX_CONDITIONS; }
 
 
