@@ -1768,7 +1768,7 @@ body{font-family:'Noto Sans KR','Outfit',sans-serif;background:var(--bg);color:v
 
 <script src="sx_oracle.js?v=1"></script>
 <script src="sx_modal.js?v=1"></script>
-<script src="sx_storage.js?v=9"></script>
+<script src="sx_storage.js?v=10"></script>
 <script src="sx_ledger.js?v=11"></script><!-- [S1158] 예측 원장 — 인덱스에서도 전체 초기화·저장소 진단이 IndexedDB를 다루려면 필요 -->
 <script src="sx_qa_board.js?v=6"></script><!-- [S1167] Q&A 게시판 코어 — 같은 이유(전체 초기화가 이 DB도 지워야 한다). UI는 인덱스에 없다 -->
 <script src="sx_session.js?v=4"></script>
@@ -4990,7 +4990,7 @@ const SX={
           const _etcMap = { ETH: 'ETH', STABLE: '스테이블', ETC: '기타' };
           const _etcArr = data?._extra?.mdomEtc;
           const _etcTxt = (Array.isArray(_etcArr) && _etcArr.length) ? ' · ' + _etcArr.map(x => `${_etcMap[x.code] || x.code} ${x.v}%`).join(' · ') : '';
-          body.innerHTML += `<div class="dm-note">📊 <b style="color:var(--text2)">BTC 도미넌스</b>: <b style="color:var(--text);font-size:13px">${dom}%</b>${_dTag(data?._extra?.mdomD, '%p')} <span style="color:var(--text3);font-size:10px">· 업비트 전체 마켓 시총 중 BTC 점유율 (1년 60.9~64.9% 준상수)${_etcTxt}</span></div>`;
+          body.innerHTML += `<div class="dm-note">📊 <b style="color:var(--text2)">BTC 도미넌스</b>: <b style="color:var(--text);font-size:13px">${dom}%</b>${_dTag(data?._extra?.mdomD, '%p')} <span style="color:var(--text3);font-size:10px">· 업비트 전체 마켓 시총 중 BTC 점유율${+dom >= 60.9 && +dom <= 64.9 ? ' (1년 60.9~64.9% 준상수)' : '' /* [S2031] 범위를 벗어나면 옛 범위를 안 적음 */}${_etcTxt}</span></div>`;
         }
         // [S360→S1465] 업비트 프리미엄(USDT) — 구 김치프리미엄 자리 (글로벌 CMC 대비)
         const km = data?._extra?.kimchi;
@@ -5342,7 +5342,7 @@ const SX={
             </div>
             <div class="fj-sub"><b style="font-size:16px;color:var(--text)">${alt}</b><span style="color:var(--text3);font-size:10px">/100</span>${altDTag}</div>
             <div class="fj-bar"><div class="fj-bar-fill" style="width:${alt}%"></div></div>
-            ${mdom != null ? `<div class="fj-sub" style="margin-top:4px;color:var(--text3);font-size:10px">참고 — 업비트 마켓 내 BTC 점유율 ${mdom}% (1년 범위 60.9~64.9%, 준상수)</div>` : ''}
+            ${mdom != null ? `<div class="fj-sub" style="margin-top:4px;color:var(--text3);font-size:10px">참고 — 업비트 마켓 내 BTC 점유율 ${mdom}%${+mdom >= 60.9 && +mdom <= 64.9 ? ' (1년 범위 60.9~64.9%, 준상수)' : '' /* [S2031] */}</div>` : ''}
           </div>
         </div>
       </div>
@@ -5584,7 +5584,7 @@ const SX={
     if(r.added > 0){
       this._toast(`✅ ${r.added}개 추가됨 (총 ${r.total}개)`);
     } else {
-      this._toast(`이미 모두 등록됨 (총 ${r.total}개)`);
+      this._toast(r.total > 0 ? `이미 모두 등록됨 (총 ${r.total}개)` : '고른 종목이 없어요');   // [S2031]
     }
   },
 
@@ -5707,7 +5707,7 @@ const SX={
       
       let worker;
       try{
-        worker = new Worker('sx_scan_worker.js?v=5');
+        worker = new Worker('sx_scan_worker.js?v=6');
       }catch(e){
         return reject(new Error('워커 생성 실패: ' + e.message));
       }

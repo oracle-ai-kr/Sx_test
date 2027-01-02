@@ -3230,6 +3230,7 @@ const DISCLOSURE_RESOLVE_PATTERNS = {
   // 경영위기 ─ 명확한 해제 절차가 있는 항목들
   '관리종목': ['관리종목 지정 해제', '관리종목지정해제', '관리종목 해제'],
   '거래정지': ['거래재개', '매매거래재개', '거래정지 해제', '거래정지해제'],
+  '분할·병합 정지': ['거래재개', '매매거래재개', '거래정지 해제', '거래정지해제'],   // [S2031]
   '회생절차': ['회생절차 종결', '회생절차종결', '회생종결', '회생절차 폐지'],
   '회생개시': ['회생절차 종결', '회생절차종결', '회생종결'],
   '워크아웃': ['워크아웃 종료', '워크아웃 졸업', '워크아웃졸업', '경영정상화 약정 종료'],
@@ -3319,6 +3320,8 @@ function matchDisclosureKeywords(disclosures, customKeywords) {
       // 해제 공시는 악재(CRITICAL/SEVERE/WARNING) 매칭에서 제외
       // 예: "관리종목 지정 해제" 공시가 "관리종목" 키워드에 매칭되는 것 방지
       if (nd._isResolveDoc && grade !== 'POSITIVE') continue;
+      if (keyword === '거래정지' && nd._nm.includes('정지및정지해제(중요내용공시)')) continue;   // [S2031] 공시 확인용 짧은 정지 — 자사주 소각 · 무상증자에도 붙음(SNT모티브 2026-09-28 · 30분) · '(풍문등조회공시)'는 해제 시각이 없을 수 있어 그대로 둠
+      if (keyword === '거래정지' && /거래정지\(주식의병합,분할/.test(nd._nm)) { matched.push({keyword:'분할·병합 정지', grade:'WARNING', report_nm: nd.raw.report_nm, rcept_dt: nd._dt, dart_url: nd.raw.dart_url}); continue; }   // [S2031] 주식 수를 바꾸는 절차 · 변경상장 날 풀림
       if (nd._nm.includes(keyword)) {
         matched.push({keyword, grade, report_nm: nd.raw.report_nm, rcept_dt: nd._dt, dart_url: nd.raw.dart_url});
       }

@@ -10,7 +10,7 @@
   window.addEventListener('error', function(e){ var t=e&&e.target; if(t&&t!==window&&t.tagName){ /* [S1776] 리소스 로드 실패(이미지·스크립트·스타일시트) — 캡처로 잡히는데 ErrorEvent 가 아니라 message·error 가 없어 '[object Event]' 로 찍히던 자리(사용자 실기기 '가끔 한 번씩'). script·같은 출처 css 만 배너(파일 이름), 그 밖(이미지·외부 폰트 등)은 콘솔만 */ var tg=String(t.tagName).toLowerCase(), u=String(t.src||t.href||t.currentSrc||''), nm=u.split('/').pop().split('?')[0]||u.slice(0,80), same=false; try{ same=!!u&&(new URL(u, location.href)).origin===location.origin; }catch(_){ } if(tg==='script'||(tg==='link'&&/stylesheet/i.test(t.rel||'')&&same)){ show('파일 로드 실패 '+tg+' '+nm+' (망 끊김·배포 직후 캐시 — 새로고침)'); } else { try{ console.warn('[sx] 리소스 로드 실패', tg, u); }catch(_){ } } return; } var f=(e&&e.filename||'').split('/').pop().split('?')[0]; show((f?(f+':'+(e.lineno||0)+':'+(e.colno||0)+' '):'')+(e&&e.message||(e&&e.error?String(e.error):('이벤트 '+((e&&e.type)||'?')+'(메시지 없음)')))); }, true);
   window.addEventListener('unhandledrejection', function(e){ var r=e&&e.reason; if(r instanceof TypeError||r instanceof ReferenceError||r instanceof SyntaxError||r instanceof RangeError){ show('promise '+r.name+': '+r.message+' '+String((r.stack||'').split('\n')[1]||'').trim()); } });
 })();</script>
-<script src="sx_analysis_engine.js?v=60"></script><!-- [S1972] 60분 · 4시간 5축 경계 v=60 · [S1210~17] 각인 rg=레짐v2 -->
+<script src="sx_analysis_engine.js?v=61"></script><!-- [S2031] 짧은 거래정지 공시 v=61 · [S1972] 60분 · 4시간 5축 경계 v=60 · [S1210~17] 각인 rg=레짐v2 -->
 <script src="sx_cell_data.js?v=4"></script><!-- [S1178] 신재료 2티어 29규칙+전체 어휘 --><script src="sx_recipe_core.js?v=13"></script><!-- [S877] 레시피 코어 — render/signal보다 먼저 · [S1103] v3 배선 추가로 v5→v6 · [S1104] 클러스터 kind 스코프 수정으로 v6→v7 -->
 <script src="sx_feature_library.js?v=7"></script><!-- [S999→S1057] 통합 재료 라이브러리 SSOT — 레시피+위험 공용 -->
 <!-- [S1115] sx_recipes_v3.js 로드 해제 — v3 카드가 칸 사다리 v2로 승계(파일은 리포 보존=알갱이) -->
@@ -26,10 +26,10 @@
 <script src="sx_tvind_mit.js?v=1"></script><!-- [S1962] Support and Resistance Zones [FEELS](FeelsStrategy) — MIT · 풀차트 지지 · 저항 구역 -->
 <script src="sx_tvread.js?v=5"></script><!-- [S1872] 풀차트 지표 읽기 한 줄(앱 자체 · 라이선스 없음 · 계산 파일 뒤) · [S1956] ☁️ 일목 줄 v=2 · [S1962] 지지 · 저항 구역 줄 v=3 · [S1999] 하이킨아시 · 렌코 줄 v=4 · [S2000] 렌코 종가 자리 · 다음 벽돌 v=5 -->
 <script src="sx_tvind_bbset.js?v=4"></script><!-- [S1873] 볼린저 풀세트 아래 칸 넷(%B · BandWidth · BBTrend = TV 내장 식 · BBImpulse = LazyBear · 라이선스 없는 둘 · 읽기 글 포함 · 읽기 파일 뒤) · [S1878] 차트 위 〰️ 볼린저 구역 배지(앱 자체 정의 · 탭과 같은 계산 함수 · 선 없음) · [S1879] 배지 색 = 트리플 선 자리 · [S1882] 셋 구역 이름 = 🧭 〰️ 위치 이름 · 판 번호 v=4 -->
-<script src="sx_conditions.js?v=33"></script><!-- [S2002] 🚦 진입원 칩 HA 전환 · 렌코 전환 v=33 · [S1841] 6개월 강세 항목 · [S1893] EOM 조건 이름 · 설명 앱식 · [S1942] ⚔️ 단기매매 카테고리 · 판 번호 v=27 · [S1943] 탭 폴더 · 2단계 조건 v=28 · [S1944] 단기 매매 띄움 v=29 · [S1956] 일목 구름 설명 글 v=30 · [S1958] 신고가 · VWAP · Sonar · TD · 피봇 설명 글 v=31 · [S1964] 안착 · 이탈 확정 조건 v=32 -->
+<script src="sx_conditions.js?v=34"></script><!-- [S2031] 거래량 비율 설명 v=34 · [S2002] 🚦 진입원 칩 HA 전환 · 렌코 전환 v=33 · [S1841] 6개월 강세 항목 · [S1893] EOM 조건 이름 · 설명 앱식 · [S1942] ⚔️ 단기매매 카테고리 · 판 번호 v=27 · [S1943] 탭 폴더 · 2단계 조건 v=28 · [S1944] 단기 매매 띄움 v=29 · [S1956] 일목 구름 설명 글 v=30 · [S1958] 신고가 · VWAP · Sonar · TD · 피봇 설명 글 v=31 · [S1964] 안착 · 이탈 확정 조건 v=32 -->
 <script src="sx_oracle.js?v=1"></script>
 <script src="sx_modal.js?v=1"></script>
-<script src="sx_storage.js?v=9"></script>
+<script src="sx_storage.js?v=10"></script><!-- [S2031] 키 이름 -->
 <script src="sx_ledger.js?v=11"></script><!-- [S1135] 예측 원장(IndexedDB) — 카드보다 먼저 로드 -->
 <script src="sx_qa_board.js?v=6"></script><!-- [S1171] Q&A 게시판 코어(IndexedDB · 원장과 DB 분리 · 예상 찍기 없음) -->
 <script src="sx_qa_board_ui.js?v=9"></script><!-- [S1173] 게시판 화면(분석탭 인라인 입력란) — 코어 다음. render는 훅만 갖는다 -->
@@ -69,7 +69,7 @@
 <script src="sx_project_c.js?v=11"></script>
 <script src="sx_verdict_val.js?v=15"></script>
 <script src="sx_validator.js?v=18"></script>
-<script src="sx_render.js?v=574"></script><!-- [S2019] 📋 코인 4시간 6탭 리셋 = 12-21 받은 세트 v=574 · [S2018] 📋 6탭 일봉 리셋 = 12-20 통과 세트 · 🧬 TRIX모드 칩 철거 v=573 · [S2015] 📈 국내 · 미장 4시간 칩 · 출처 글 · 미리 받기 v=572 · [S2009] ⚓ 손절 0 아래 표시 v=571 · [S2007] 📍 단계 띠 · 🛑 무효 가격 v=570 · [S2006] 📖 칩 사전 v=569 · [S2005] 〰️ 볼린저 24상태 카드 v=568 · [S2004] 📂 불러오기 확인 창 바뀌는 칸 줄에 칩 묶음 이름 v=567 · [S2003] 💼 설정 내려받기 · 불러오기 · 🧪 🚫 줄 뺌 v=566 · [S2002] 🚦 🕯️ HA · 🧱 렌코 진입 · 청산 · 🧩 v=565 · [S2001] ⏳ 국내 주식 옵션 카드(KRX · 시안 B) v=564 · [S2000] 🕯️ 캔들 카드 🧱 줄 렌코 종가 자리 · 다음 벽돌 v=563 · [S1999] 🕯️ 캔들 카드 🧱 하이킨아시 · 렌코 한 줄 v=562 · [S1996] 분석 겹침 고침(늦은 분석 멈춤 · 🔄 전환 주의 열쇠 봉 꼬리표 · 🗂 원장 다시 세기) v=561 · [S1990] 🎯 손익비 목표 칩(1 : 1.5 · 2 · 3) v=560 · [S1989] 〰️ 손절 칩(절반 · 80% · 90%) v=559 · [S1984] 🔮 · 🧮 기본 접기 v=558 · [S1983] 🩹 코인 · 해외 현재가 v=557 · [S1981] 🏛️ 대가 10원칙 v=556 · [S1980] ⏳ 주식 옵션 카드 v=555 · [S1979] 🏛️ 대가 6원칙 카드 v=554 · [S1978] 🔁 KR · US 60분 미리 받기 600봉 v=553 · [S1977] 📝 KR 60분 미니 차트 아래 안내 두 줄 v=552 · [S1975] 📈 US 60분 출처 글 · 💲 미국 저항 · 지지 $ v=551 · [S1972] 60분 · 4시간 5축 기준 배지 · 기준 줄 v=550 · [S1970] 🩺 TF · 종목 섞임 고침(칸 배지 · TF 캐시 · 현재가 · 🔬 · 일봉 배지 · 주 · 월 5축 · 통계판 말) v=549 · [S1969] 📈 KR 60분 야후 v=548 · [S1943] 2단계 셈 · 판 번호 v=533 · [S1944] 칩 곁 글 v=534 · [S1945] 💼 손익비 · 수량 v=535 · [S1946] 💼 기본 접기 v=536 · [S1947] 📐 구조 위치 v=537 · [S1949] 카드 안 작은 고침 v=538 · [S1950] 카드 글자색 = 테마 v=539 · [S1951] 색 칩 글자색 v=540 · [S1954] 작은 회색 글 v=541 · [S1955] 🧮 포지션 계산 v=542 · [S1956] ☁️ 일목 · 🔄 전환 v=543 · [S1958] VWAP 20봉 줄 v=544 · [S1960] 🔖 증권앱 견줌 배지 v=545 · [S1961] 〰️ 보통 흔들림 v=546 · [S1964] 🛬 안착 줄 v=547 --><!-- [S1207] 분석탭 첫 fetch=목표봉수 [S1208] 미달 5% 허용 --><!-- [S1179] 그리드 어휘 화력 -->
+<script src="sx_render.js?v=575"></script><!-- [S2031] 검색 시각 · 미리 받는 일봉 봉 수 · 작은 글 v=575 · [S2019] 📋 코인 4시간 6탭 리셋 = 12-21 받은 세트 v=574 · [S2018] 📋 6탭 일봉 리셋 = 12-20 통과 세트 · 🧬 TRIX모드 칩 철거 v=573 · [S2015] 📈 국내 · 미장 4시간 칩 · 출처 글 · 미리 받기 v=572 · [S2009] ⚓ 손절 0 아래 표시 v=571 · [S2007] 📍 단계 띠 · 🛑 무효 가격 v=570 · [S2006] 📖 칩 사전 v=569 · [S2005] 〰️ 볼린저 24상태 카드 v=568 · [S2004] 📂 불러오기 확인 창 바뀌는 칸 줄에 칩 묶음 이름 v=567 · [S2003] 💼 설정 내려받기 · 불러오기 · 🧪 🚫 줄 뺌 v=566 · [S2002] 🚦 🕯️ HA · 🧱 렌코 진입 · 청산 · 🧩 v=565 · [S2001] ⏳ 국내 주식 옵션 카드(KRX · 시안 B) v=564 · [S2000] 🕯️ 캔들 카드 🧱 줄 렌코 종가 자리 · 다음 벽돌 v=563 · [S1999] 🕯️ 캔들 카드 🧱 하이킨아시 · 렌코 한 줄 v=562 · [S1996] 분석 겹침 고침(늦은 분석 멈춤 · 🔄 전환 주의 열쇠 봉 꼬리표 · 🗂 원장 다시 세기) v=561 · [S1990] 🎯 손익비 목표 칩(1 : 1.5 · 2 · 3) v=560 · [S1989] 〰️ 손절 칩(절반 · 80% · 90%) v=559 · [S1984] 🔮 · 🧮 기본 접기 v=558 · [S1983] 🩹 코인 · 해외 현재가 v=557 · [S1981] 🏛️ 대가 10원칙 v=556 · [S1980] ⏳ 주식 옵션 카드 v=555 · [S1979] 🏛️ 대가 6원칙 카드 v=554 · [S1978] 🔁 KR · US 60분 미리 받기 600봉 v=553 · [S1977] 📝 KR 60분 미니 차트 아래 안내 두 줄 v=552 · [S1975] 📈 US 60분 출처 글 · 💲 미국 저항 · 지지 $ v=551 · [S1972] 60분 · 4시간 5축 기준 배지 · 기준 줄 v=550 · [S1970] 🩺 TF · 종목 섞임 고침(칸 배지 · TF 캐시 · 현재가 · 🔬 · 일봉 배지 · 주 · 월 5축 · 통계판 말) v=549 · [S1969] 📈 KR 60분 야후 v=548 · [S1943] 2단계 셈 · 판 번호 v=533 · [S1944] 칩 곁 글 v=534 · [S1945] 💼 손익비 · 수량 v=535 · [S1946] 💼 기본 접기 v=536 · [S1947] 📐 구조 위치 v=537 · [S1949] 카드 안 작은 고침 v=538 · [S1950] 카드 글자색 = 테마 v=539 · [S1951] 색 칩 글자색 v=540 · [S1954] 작은 회색 글 v=541 · [S1955] 🧮 포지션 계산 v=542 · [S1956] ☁️ 일목 · 🔄 전환 v=543 · [S1958] VWAP 20봉 줄 v=544 · [S1960] 🔖 증권앱 견줌 배지 v=545 · [S1961] 〰️ 보통 흔들림 v=546 · [S1964] 🛬 안착 줄 v=547 --><!-- [S1207] 분석탭 첫 fetch=목표봉수 [S1208] 미달 5% 허용 --><!-- [S1179] 그리드 어휘 화력 -->
 <script src="sx_ict_flux.js?v=1"></script><!-- [S1847] 🎯 ICT 🧪 실험 셋업 엔진(MPL 2.0 · Flux Charts 원본에서 옮김) -->
 <script src="sx_sig_lab.js?v=1"></script><!-- [S1854] 🧪 신호 실험 칩(TradingView 공개 스크립트 17가지 → JS · 출처는 그 파일 머리) -->
 <script src="sx_recipe_signal.js?v=56"></script><!-- [S1120] cellOf -->
@@ -78,7 +78,7 @@
 <script src="sx_signal_val.js?v=3"></script>
 <script src="sx_chart_predict.js?v=6"></script>
 <script src="sx_candle_bt.js?v=30"></script>
-<script src="sx_bt.js?v=41"></script><!-- [S2015] 📈 4시간 = 야후 60분 합침 v=41 · [S1969] 📈 60분 = 야후 60분봉 v=40 · [S1210~20] 분해+레짐표 완성거래 정합 -->
+<script src="sx_bt.js?v=42"></script><!-- [S2031] 검증 구간 매매 0건 v=42 · [S2015] 📈 4시간 = 야후 60분 합침 v=41 · [S1969] 📈 60분 = 야후 60분봉 v=40 · [S1210~20] 분해+레짐표 완성거래 정합 -->
 <script src="sx_diag.js?v=5"></script>
 <!-- [S1020] sx_optimizer.js 철거 — 레시피-BT 일원화로 클래식 파라미터 튜닝 대상 소멸 -->
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
@@ -4689,6 +4689,7 @@ async function startScan(){
   if(!activeFilters.length){ toast('조건을 1개 이상 추가해주세요.'); return; }
   if(activeFilters.some(function(f){ return _sxTab2On(f) && _fGroup(f)==='or'; })){ toast('⚔️ 단기 매매 탭 조건(2단계)은 AND 로만 — OR 묶음에서 빼고 다시 검색해 주세요'); return; }   // [S1943] · [S1944] '단기 매매' 띄움
   window._sxTab2Active = activeFilters.some(_sxTab2On); _sxTab2Line('');   // [S1943] ⚔️ 2단계 켬 · 앞 판 끝 줄 지움
+  _lastScanTime = new Date();   // [S2031] 시작한 때 — 끝나면 끝난 때로 바뀜 · 도중에 멈추면 이 시각(앞 검색 시각이 남지 않게)
   _sxVib(20); // S103: 검색 시작
   try{ const _sci=document.getElementById('scanCandleInfo'); if(_sci) _sci.textContent=''; }catch(_){} // [S660] 이전 스캔 잔상 제거
 
@@ -4752,7 +4753,7 @@ async function startScan(){
   searchResults.forEach((s,i)=>{ existMap[s.code] = i; });
 
   try{
-    _scanWorker = new Worker('sx_scan_worker.js?v=32');   /* [S1964] 안착 · 이탈 확정 */   /* [S1958] 연중 신고가 1월 1일부터 */   /* [S1942] 🧪 레시피 4분류 */   /* [S1901] 상대강도 같은 날짜끼리 */   /* [S1841] 6개월 강세 스캔 앞 순위 */   // [S1201] exec_core·cell_data [S1204] _srcBreak [S1206] BT필터=정밀모드600
+    _scanWorker = new Worker('sx_scan_worker.js?v=33');   /* [S2031] 시세표 못 받음 · 거래량 비율 */   /* [S1964] 안착 · 이탈 확정 */   /* [S1958] 연중 신고가 1월 1일부터 */   /* [S1942] 🧪 레시피 4분류 */   /* [S1901] 상대강도 같은 날짜끼리 */   /* [S1841] 6개월 강세 스캔 앞 순위 */   // [S1201] exec_core·cell_data [S1204] _srcBreak [S1206] BT필터=정밀모드600
   }catch(e){
     console.warn('[S74] Worker 생성 실패 — 레거시 모드 실행', e);
     return _startScanLegacy();
@@ -4813,7 +4814,7 @@ async function startScan(){
         updateScanProgress(msg.total||0, msg.total||0, msg.message||'완료');
         updateScanUI();
         // [v3.11] scanDiag 저장 — 진단 모달이 사용
-        if (msg.scanDiag) { window._lastScanDiag = msg.scanDiag; }
+        if (msg.scanDiag) { window._lastScanDiag = msg.scanDiag; const _q = msg.scanDiag.quote; if (_q && _q.stale && _q.date) toast('시세표가 ' + _q.date.slice(4, 6) + '/' + _q.date.slice(6, 8) + ' 값이에요 — 오늘 거래대금이 아니에요'); }   // [S2031]
         // [PATCH-14] 결과 0개 + 탈락 원인 진단 정보가 있으면 사용자에게 친절 안내
         if (searchResults.length === 0 && msg.rejectDiag) {
           const d = msg.rejectDiag;
@@ -4838,6 +4839,7 @@ async function startScan(){
             'capital.min': '자본금 하한',
             'sector': '섹터',
             'no_price_data': '시세 데이터 없음',
+            'no_quote': '시세표를 못 받음(조건 문제 아님)', 'volume_prev_ratio.min': '전일대비 거래량 비율 하한', 'volume_prev_ratio.max': '전일대비 거래량 비율 상한', 'volume_prev_ratio.none': '전날 거래량 없음',   // [S2031]
             'no_market_data': '종목 데이터 없음 (시총·가격·거래 모두 0)',
             'exclude_types.preferred': '우선주 제외',
             'exclude_types.etf': 'ETF 제외',
@@ -4850,7 +4852,8 @@ async function startScan(){
             const label = reasonLabels[r.reason] || r.reason;
             return `• ${label}: ${r.count}종목 탈락 (${r.pct}%)`;
           }).join('\n');
-          const msg2 = `⚠️ 조건에 맞는 종목 0개\n\n전체 ${d.total}종목 중 주요 탈락 원인:\n${lines}\n\n💡 해당 조건을 완화하거나 제거해 보세요.`;
+          const noQ = d.topReasons.some(r => r.reason === 'no_quote');   // [S2031]
+          const msg2 = noQ ? `⚠️ 시세표를 못 받았어요\n\n거래소 시세표가 안 와서 현재가 · 등락률 · 거래대금 조건을 볼 수 없었어요. 조건 문제가 아니에요.\n\n💡 1 ~ 2분 뒤 다시 검색하거나, 위 조건을 빼고 검색해 보세요.` : `⚠️ 조건에 맞는 종목 0개\n\n전체 ${d.total}종목 중 주요 탈락 원인:\n${lines}\n\n💡 해당 조건을 완화하거나 제거해 보세요.`;
           // 결과 영역에 안내 표시
           try {
             document.getElementById('resultArea').innerHTML = `<div class="result-empty" style="white-space:pre-line;text-align:left;padding:16px;line-height:1.7;font-size:12px">${msg2}</div>`;
@@ -5732,7 +5735,7 @@ async function _fetchMacroContext(){
 
 // ══ S56: DART 공시 키워드 fetch + 캐시 ══
 const DISCLOSURE_CACHE_KEY = 'SX_DISC_';
-const DISCLOSURE_TTL = 86400000; // 24시간 (하루 1회 갱신)
+const DISCLOSURE_TTL = 3600000; // [S2031] 1시간(24시간이면 오늘 나온 공시가 내일 보임)
 const DISCLOSURE_PERIOD_KEY = 'SX_DISC_PERIOD';
 const DISCLOSURE_PERIODS = {
   '3m': {label:'3개월', days:90},
@@ -6099,12 +6102,7 @@ function passFilters(s, getFilter){
     if(pr.value.max!==null && s.price>pr.value.max) return false;
   }
 
-  const vpRatio = getFilter('volume_prev_ratio');
-  if(vpRatio && vpRatio.value){
-    if(vpRatio.value.min!==null && s.volumeRatio<vpRatio.value.min) return false;
-    if(vpRatio.value.max!==null && s.volumeRatio>vpRatio.value.max) return false;
-  }
-
+  // [S2031] 'volume_prev_ratio' 는 검색 워커가 봉을 받은 뒤 봄 — 워커 없이 도는 예비 길에서는 안 거름
   const fr = getFilter('foreign_ratio');
   if(fr && fr.value){
     if(fr.value.min!==null && s.foreignRatio<fr.value.min) return false;
@@ -7181,6 +7179,7 @@ async function fetchInvestorData(code){
         const latest = rows[0];
         result.foreignNetBuy = _fNet(latest);
         result.instNetBuy = _iNet(latest);
+        { const _bd = String(latest.bizdate || latest.localTradedAt || latest.date || '').replace(/[^0-9]/g,'').slice(0,8); if(_bd.length === 8) result.asOf = _bd; }   // [S2031] 그 줄의 날
         // 연속 순매수(+)/순매도(−) 일수
         let fDays=0;
         for(const r of rows){
@@ -9561,6 +9560,7 @@ function openScanDiagModal(){
     'price_range.min':'가격 하한','price_range.max':'가격 상한',
     'foreign_ratio.min':'외국인 비율','listed_shares.min':'상장주식수','face_value.min':'액면가','capital.min':'자본금',
     'sector':'섹터','no_price_data':'시세 데이터 없음','no_market_data':'종목 데이터 없음',
+    'no_quote':'시세표를 못 받음','volume_prev_ratio.min':'거래량 비율 하한','volume_prev_ratio.max':'거래량 비율 상한','volume_prev_ratio.none':'전날 거래량 없음',   // [S2031]
     'exclude_types.preferred':'우선주 제외','exclude_types.etf':'ETF 제외',
     // 기술적 필터 (조건 ID → 한글)
     'ma_cross':'MA 크로스','ma_arrangement':'MA 배열','ma_slope':'MA 기울기','ma_settle':'안착 · 이탈 확정',   // [S1964]

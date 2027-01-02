@@ -395,7 +395,7 @@ const COIN_CONDITIONS = [
       {id:'period_change',name:'N일간 주가변동폭',type:'range',unit:'%',min:-80,max:300,default:{min:null,max:null},source:'calc_candle',desc:'5일간 등락률'},
     ]},
     {id:'volume_cond',name:'거래량',conditions:[
-      {id:'volume_prev_ratio',name:'전일대비 거래량 비율',type:'range',unit:'%',min:0,max:10000,default:{min:null,max:null},source:'upbit_ticker'},
+      {id:'volume_prev_ratio',name:'전일대비 거래량 비율',type:'range',unit:'%',min:0,max:10000,default:{min:null,max:null},source:'upbit_ticker',desc:'오늘÷전날×100 · 오늘은 지금까지 쌓인 양(코인은 아침 9시에 새로 시작)'},   // [S2031]
       {id:'trade_amount_24h',name:'24h 거래대금',type:'range',unit:'백만원',min:0,max:null,default:{min:null,max:null},source:'upbit_ticker'},
       {id:'volume_consec_inc',name:'거래량 연속 증가',type:'range',unit:'봉',min:0,max:30,default:{min:null,max:null},source:'calc_candle',desc:'최근 N봉 연속 거래량 증가 (5봉↑=강한 매수세)'},
       // S161-2: 기존 프리셋(강세장 공격/매집 감지/급등 시작 등)이 참조하지만 UI 누락이었던 조건 추가

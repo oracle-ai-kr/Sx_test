@@ -2513,8 +2513,9 @@ function btRenderWfResult(stock, train, test, ratio, trainBars, testBars){
 
   const wrDiff = train.winRate - test.winRate;
   const pnlDiff = train.totalPnl - test.totalPnl;
-  const overfit = wrDiff>15 || pnlDiff>20;
-  const overfitColor = overfit?'var(--sell)':'var(--buy)';
+  const noTest = !(test.totalTrades>0);   // [S2031]
+  const overfit = !noTest && (wrDiff>15 || pnlDiff>20);   // [S2031]
+  const overfitColor = noTest?'var(--text3)':overfit?'var(--sell)':'var(--buy)';   // [S2031]
 
   // S109 Phase 3-B-9b: 전체 봉 수를 상단에 표시 (신뢰도 근거 제공)
   const _totalBars = (trainBars || 0) + (testBars || 0);
@@ -2522,7 +2523,7 @@ function btRenderWfResult(stock, train, test, ratio, trainBars, testBars){
 
   let html = `<div class="bt-card">
     <div class="bt-card-title">${stock.name||stock.code} · ${tfLabel} · 학습 ${Math.round(ratio*100)}%${_totalInfo}</div>
-    <div style="text-align:center;font-size:12px;font-weight:700;color:${overfitColor};padding:6px;">${overfit?'⚠️ 과최적화 의심':'✅ 정상'}</div>
+    <div style="text-align:center;font-size:12px;font-weight:700;color:${overfitColor};padding:6px;">${noTest?'검증 구간에 매매가 없어 견줄 수 없음' /* [S2031] */:overfit?'⚠️ 과최적화 의심':'✅ 정상'}</div>
   </div>`;
 
   html += `<div class="bt-wf-compare">`;

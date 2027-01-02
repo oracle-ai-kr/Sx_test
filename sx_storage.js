@@ -99,7 +99,7 @@
   //   제거 조건: 실기기 진단에서 'SEC_DISC_'·'sx_kosis_market_per' 키가 0개로 확인되면 이 두 항목을 뺀다(그때까지는 무해).
   const CACHE_PREFIXES = ['SX_DISC_','sx_ext_','SX_CDL_','SX_FIN_','ORACLE_','SX_DASH_CACHE_','SX_SCR_SEARCH_RESULTS_','SEC_DISC_','sx_kosis_market_per'];
   const EXCLUDE_FROM_CACHE_CLEAR = new Set(['SX_FIN_REPORT']);  // 사용자 설정 — 캐시 정리에서 제외
-  const ALL_PREFIXES = ['SX_','ORACLE_','sx_ext_','at_','SEC_DISC_','sx_kosis_market_per'];  // [S1399] 뒤 두 개=한시 청소 접두(CACHE_PREFIXES와 같은 조건에서 함께 뺀다) · [S1044] at_ 추가 — 자동매매(at_session·at_collapsed)도 전체 초기화 대상(기존엔 누락)
+  const ALL_PREFIXES = ['SX_','sxKelly' /* [S2031] */,'ORACLE_','sx_ext_','at_','SEC_DISC_','sx_kosis_market_per'];  // [S1399] 뒤 두 개=한시 청소 접두(CACHE_PREFIXES와 같은 조건에서 함께 뺀다) · [S1044] at_ 추가 — 자동매매(at_session·at_collapsed)도 전체 초기화 대상(기존엔 누락)
 
   // [S224-fix5/fix6/fix7] 통합 toast 헬퍼 — 양 환경 모두에서 확실히 표시
   //   sx_screener.html: 자체 정의된 window.toast() 사용 (CSS 정의 있음, #toast DOM 사용)
@@ -199,6 +199,23 @@
     { p:'SX_MAT_',           c:'SX_TREND_'      },  // SX_MAT_EXTRA=카드 추가재료 목록. SX_XMAT_(재료 편집 상태)와 **다른 키**라 그 규칙에 안 걸렸다.
     { p:'SX_REGIME_',        c:'SX_APP_'        },  // SX_REGIME_ADAPT·SX_REGIME_ON_MIGRATED — 위 괄호가 있다고 말해온 그 규칙(S1399 정정).
     // ── [S1399] 한시 청소용 분류 — 개명 전 구 키가 '기타'로 안 떨어지게. CACHE/ALL_PREFIXES와 같은 조건에서 함께 뺀다. ──
+    // ── [S2031] 그 뒤 생긴 키 ──
+    { p:'SX_TURTLE_', c:'SX_TREND_' },   // [S2031]
+    { p:'sxKelly', c:'SX_APP_' },   // [S2031] 켈리 계산 입력값
+    { p:'SX_ICT_', c:'SX_TREND_' },   // [S2031]
+    { p:'SX_ST_', c:'SX_TREND_' },   // [S2031]
+    { p:'SX_SR_', c:'SX_TREND_' },   // [S2031]
+    { p:'SX_RR', c:'SX_TREND_' },   // [S2031]
+    { p:'SX_FIB_', c:'SX_CHART_' },   // [S2031]
+    { p:'SX_TVCHART_', c:'SX_CHART_' },   // [S2031]
+    { p:'SX_CND_', c:'SX_CHART_' },   // [S2031]
+    { p:'SX_PL_', c:'SX_APP_' },   // [S2031]
+    { p:'SX_VD_', c:'SX_APP_' },   // [S2031]
+    { p:'SX_SECFLOW_', c:'SX_DASH_CACHE_' },   // [S2031]
+    { p:'SX_BTC_', c:'SX_DASH_CACHE_' },   // [S2031]
+    { p:'SX_SIGLAB_', c:'SX_APP_' },   // [S2031]
+    { p:'SX_PC_', c:'SX_APP_' },   // [S2031]
+    { p:'SX_ANALYSIS_', c:'SX_ANAL_' },   // [S2031]
     { p:'SEC_DISC_',            c:'SX_DISC_'    },  // 구 미국 공시 캐시 → 새 이름은 SX_DISC_SEC_
     { p:'sx_kosis_market_per',  c:'SX_FIN_'     },  // 구 KOSIS 시장 PER 캐시 → 새 이름은 SX_FIN_KOSIS_PER
   ];

@@ -357,7 +357,9 @@ async function loadStockMaster() {
   return await fetchStockMaster();
 }
 
+let _masterQ = null;   // [S2031] 국내 시세표 상태 — { none } 못 받음 · { stale, date } 지난 거래일 값 · null 보통
 async function fetchStockMaster() {
+  _masterQ = null;   // [S2031]
   try {
     let oraclePool = [..._oracleKospi, ..._oracleKosdaq, ..._oracleEtf];
     // KRX market-cap (502 흡수 위해 재시도 2회)
@@ -366,8 +368,10 @@ async function fetchStockMaster() {
     const json = await res.json();
     if (!json.items && !json.data && !json.OutBlock_1) throw new Error('데이터 형식 오류');
     const raw = json.items || json.OutBlock_1 || json.data || [];
+    if (!raw.length) throw new Error('시세표가 비어 있음');   // [S2031] 아래 예비 명단으로
     const krxMap = {};
     raw.forEach(r => { const code = r.ISU_SRT_CD || r.code || ''; if (code) krxMap[code] = r; });
+    if (json.stale) _masterQ = { stale: true, date: String(json.date || '') };   // [S2031]
 
     let master;
     if (oraclePool.length > 0) {
@@ -453,7 +457,7 @@ async function fetchStockMaster() {
     return master;
   } catch (e) {
     // fallback - KRX 완전 실패 시 ORACLE만으로 (sector는 ORACLE에 포함됨)
-    const pool = [..._oracleKospi, ..._oracleKosdaq, ..._oracleEtf];
+    const pool = [..._oracleKospi, ..._oracleKosdaq, ..._oracleEtf]; _masterQ = { none: true };   // [S2031]
     if (pool.length) {
       return pool.map(s => ({ code: s.code, name: s.name, market: s.market || '', price: 0, changeRate: 0, volume: 0, tradeAmount: s.vol || 0, marketCap: (s.mcap || 0) / 100000000, foreignRatio: 0, listedShares: 0, volumeRatio: 100, sector: s.sector || '' }));
     }
@@ -702,6 +706,16 @@ async function fetchCandles(code, count, _retry) {
 //  필터 함수 (passFilters, checkTechConditions, checkKisConditions 등)
 //  — sx_screener.html에서 이관
 // ═══════════════════════════════════════════════════════════════
+// [S2031] 전일대비 거래량 비율 = 오늘 ÷ 전날 × 100 — 봉의 날짜로 묶음(코인은 한국 시각 09:00 에 날이 바뀜 · 4시간봉은 여섯 봉을 하루로) · 오늘은 지금까지 쌓인 양
+function _sxVolPrev(rows, mkt) {   // [S2031] 값 · 못 세면 null
+  if (!Array.isArray(rows) || rows.length < 2) return null; const by = [];   // [S2031]
+  for (let i = rows.length - 1; i >= 0 && by.length < 3; i--) { const t = String(rows[i].date || ''); let d = t.slice(0, 10);   // [S2031]
+    if (mkt === 'coin' && t.length >= 13) { const x = Date.parse(t.slice(0, 19) + 'Z'); if (isFinite(x)) d = new Date(x - 32400000).toISOString().slice(0, 10); }   // [S2031] 09:00 앞 봉 = 전날
+    const l = by[by.length - 1]; if (l && l[0] === d) l[1] += +rows[i].volume || 0; else by.push([d, +rows[i].volume || 0]); }   // [S2031]
+  return by.length >= 2 && by[1][1] > 0 ? by[0][1] / by[1][1] * 100 : null; }   // [S2031]
+function _vprBad(rows, f, mkt) {   // [S2031] 탈락 사유 · 통과면 null
+  if (!f || !f.value || (f.value.min == null && f.value.max == null)) return null; const v = _sxVolPrev(rows, mkt); if (v == null) return 'volume_prev_ratio.none';   // [S2031]
+  if (f.value.min != null && v < f.value.min) return 'volume_prev_ratio.min'; if (f.value.max != null && v > f.value.max) return 'volume_prev_ratio.max'; return null; }   // [S2031]
 function passFilters(s, getFilter) {
   // [PATCH-14] 탈락 원인 통계 — 0결과 스캔 시 어떤 필터가 주범인지 메인에 보고
   //   성능 영향 최소화를 위해 _passFilterReject 전역에 카운트만 증가
@@ -720,6 +734,7 @@ function passFilters(s, getFilter) {
   //     → "현재가 100만원~"만 설정해도 모든 종목 reject → 0건 (수정됨)
   const priceBasedIds = ['change_rate', 'volume_min', 'trade_amount', 'volume_prev_ratio', 'foreign_ratio', 'price_range', 'trade_amount_24h'];
   const hasAnyPriceFilter = priceBasedIds.some(id => getFilter(id));
+  if (_masterQ && _masterQ.none && currentMarket === 'kr' && hasAnyPriceFilter && !(s.price > 0)) return _reject('no_quote');   // [S2031] 시세표를 못 받아 값이 모두 0 — 조건 탈락으로 세지 않음
   if (hasAnyPriceFilter && s.marketCap === 0 && s.price === 0 && s.tradeAmount === 0 && s.volume === 0) return _reject('no_market_data');
 
   const mcap = getFilter('market_cap');
@@ -734,8 +749,7 @@ function passFilters(s, getFilter) {
   if (ta24h && ta24h.value) { if (ta24h.value.min !== null && s.tradeAmount < ta24h.value.min) return _reject('trade_amount_24h.min'); if (ta24h.value.max !== null && s.tradeAmount > ta24h.value.max) return _reject('trade_amount_24h.max'); }
   const pr = getFilter('price_range');
   if (pr && pr.value) { if (pr.value.min !== null && s.price < pr.value.min) return _reject('price_range.min'); if (pr.value.max !== null && s.price > pr.value.max) return _reject('price_range.max'); }
-  const vpRatio = getFilter('volume_prev_ratio');
-  if (vpRatio && vpRatio.value) { if (vpRatio.value.min !== null && s.volumeRatio < vpRatio.value.min) return _reject('volume_prev_ratio.min'); if (vpRatio.value.max !== null && s.volumeRatio > vpRatio.value.max) return _reject('volume_prev_ratio.max'); }
+  // [S2031] 'volume_prev_ratio' 는 봉을 받은 뒤 _vprBad 가 봄 — 명단에는 전날 거래량이 없어 늘 100 이었음
   const fr = getFilter('foreign_ratio');
   if (fr && fr.value) { if (fr.value.min !== null && s.foreignRatio < fr.value.min) return _reject('foreign_ratio.min'); if (fr.value.max !== null && s.foreignRatio > fr.value.max) return _reject('foreign_ratio.max'); }
   const excl = getFilter('exclude_types');
@@ -2586,7 +2600,8 @@ async function startScan(config) {
     const _grpAndOn = (andTechFilters.length + lateAndFilters.length) > 0;
     const _grpOrOn  = (orTechFilters.length  + lateOrFilters.length)  > 0;
     const _grpOf = id => { const f = techFilters.find(x => x && x.id === id); return f ? _fGroup(f) : 'and'; };
-    const needCandles = techFilters.length > 0 || _spGateOn;   // [S1243] struct 단독 스캔도 캔들 필요
+    const _vprF = getFilter('volume_prev_ratio'), _vprOn = !!(_vprF && _vprF.value && (_vprF.value.min != null || _vprF.value.max != null));   // [S2031]
+    const needCandles = techFilters.length > 0 || _spGateOn || _vprOn /* [S2031] */;   // [S1243] struct 단독 스캔도 캔들 필요
     const kisFilters = activeFilters.filter(f => KIS_FILTER_IDS.has(f.id));
     const needKis = kisFilters.length > 0 && _kisEnabled && currentMarket === 'kr';
     if (needKis) await _getKisToken();
@@ -2683,6 +2698,7 @@ async function startScan(config) {
               continue;
             }
             if (_isTraced2) _trace('캔들 데이터', '✅ 통과', `${candles.length}봉 확보`, '');
+            if (_vprOn) { const _vb = _vprBad(candles, _vprF, currentMarket); if (_vb) { _passFilterStats[_vb] = (_passFilterStats[_vb] || 0) + 1; if (_isTraced2) _trace('1단계 기본필터', '❌ 탈락', _vb, ''); continue; } }   // [S2031]
             // [S660] 실제 확보 봉수 보고 — 정밀모드(_scCount 600/700) 적용 시 코인 페이지네이션 등이
             //   목표만큼 실제로 받아오고 있는지 스캔 중 실시간으로 확인할 수 있게(내 필터 탭 표시용).
             self.postMessage({ type: 'candleInfo', count: candles.length, target: _scCount, precision: _needPrecision });
@@ -3347,6 +3363,7 @@ async function startScan(config) {
       basicFilterStats: { ...(_passFilterStats || {}) },
       techFilterStats: { ...(_techFilterStats || {}) },
       candleFailCount: _candleFailCount,
+      quote: currentMarket === 'kr' ? _masterQ : null,   // [S2031] 시세표 상태
       traceCode: _traceCode || null,
       traceLog: _traceLog.slice(),
     };

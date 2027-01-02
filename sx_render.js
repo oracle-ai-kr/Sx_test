@@ -567,7 +567,8 @@ function saveSearchResults(){
     }));
     // S109 bugfix: 현재 시장 키로 저장 (시장 전환 시 각자 보존)
     const key = (typeof searchResultsKey === 'function') ? searchResultsKey(currentMarket) : KEYS.SEARCH_RESULTS;
-    const payload = JSON.stringify({results:slim, sortKey, sortDir, ts:Date.now()});
+    const _st = (typeof _lastScanTime !== 'undefined' && _lastScanTime && !isNaN(_lastScanTime)) ? +_lastScanTime : Date.now();   // [S2031] 검색한 때 — 그릴 때마다 지금으로 바꾸면 어제 목록이 오늘 것처럼 보임
+    const payload = JSON.stringify({results:slim, sortKey, sortDir, ts:_st});
     // [FIX-LEAK] quota 에러 시 자동 청소 + 재시도 (검색 결과는 사용자 핵심 데이터)
     if(typeof _sxSafeSetItem === 'function'){
       _sxSafeSetItem(key, payload);
@@ -671,6 +672,7 @@ function closeAnalysis(){
     return;
   }
   document.getElementById('analOverlay').classList.remove('show');
+  try{ const _cs = currentAnalStock; if(_cs && _cs.price > 0 && Array.isArray(searchResults) && searchResults.indexOf(_cs) >= 0){ saveSearchResults(); if(typeof _renderResultRowsOnly === 'function') _renderResultRowsOnly(); } }catch(_e2031){}   // [S2031] 이름으로 연 종목은 목록에 값이 비어 있었음(— — —)
   currentAnalStock = null;
   // [WEAK-2 FIX] 분석 오버레이 닫힐 때 대기 중 타이머 모두 취소 (고스트 렌더 방지)
   try{ if(typeof window._sxClearAllTimers === 'function') window._sxClearAllTimers(); }catch(_){}
@@ -7670,7 +7672,7 @@ async function _turtlePoolRun(mk, tf, onProgress){
       tpi:(bt.open?+(((1+bt.totalPnl/100)*(1+(bt.open.pnl-(bt.feePct||0))/100)-1)*100).toFixed(2):bt.totalPnl), bh:_ex.bh, mdd:_ex.mdd, bar:_ex.bar, exp:_ex.exp });
     _plFeed(_plA, rows, bt);   /* [S1829] */
   }
-  if(perStock.length<3) return { ok:false, market:mk, reason:'유효 종목 3개 미만 — 네트워크·봉수 확인('+mk+')' };
+  if(perStock.length<3) return { ok:false, market:mk, reason:'셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 봉이 모자라거나 시세를 못 받았는지 확인('+mk+')' };
   const med=(a)=>{ if(!a.length) return null; const b=a.slice().sort((x,y)=>x-y), m=Math.floor(b.length/2); return b.length%2?b[m]:(b[m-1]+b[m])/2; };
   const agg=_poolAggExtras(_stratPoolAgg(allTrades, perStock), perStock);
   _plA.C=_vc?_vdCtlFin(_vc):null;   /* [S1851] */
@@ -8005,7 +8007,7 @@ async function _ictPoolRun(mk, tf, onProgress){
       tpi:(bt.open?+(((1+bt.totalPnl/100)*(1+(bt.open.pnl-(bt.feePct||0))/100)-1)*100).toFixed(2):bt.totalPnl), bh:_ex.bh, mdd:_ex.mdd, bar:_ex.bar, exp:_ex.exp });
     _plFeed(_plA, rows, bt);   /* [S1829] */
   }
-  if(perStock.length<3) return { ok:false, market:mk, reason:'유효 종목 3개 미만 — 네트워크·봉수 확인('+mk+')' };
+  if(perStock.length<3) return { ok:false, market:mk, reason:'셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 봉이 모자라거나 시세를 못 받았는지 확인('+mk+')' };
   const med=(a)=>{ if(!a.length) return null; const b=a.slice().sort((x,y)=>x-y), m=Math.floor(b.length/2); return b.length%2?b[m]:(b[m-1]+b[m])/2; };
   const agg=_poolAggExtras(_stratPoolAgg(allTrades, perStock), perStock), Rs=allTrades.map(t=>t.R), nR=Rs.length, pct=k=>nR?Math.round(allTrades.filter(t=>t.xr===k).length/nR*1000)/10:null;
   const rs={ n:nR, avg:nR?+(Rs.reduce((x,v)=>x+v,0)/nR).toFixed(2):null, med:nR?+(+med(Rs)).toFixed(2):null, tp:pct('tp'), sl:pct('sl'), tm:pct('tm') }; if(ic.xt) Object.assign(rs, { xt:true }, ic.xtR?{ xtR:ic.xtR }:{} /* [S1915] 1 이 아닐 때만 */, { be:pct('be'), trl:pct('trl'), tp1:nR?Math.round(allTrades.filter(t=>t.tp1).length/nR*1000)/10:null });   /* [S1835] */   /* R 합침 — 측정(같은 위험 아무 자리 대조)과 견주는 자 */
@@ -8276,7 +8278,7 @@ async function _stPoolRun(mk, tf, onProgress){
       tpi:(bt.open?+(((1+bt.totalPnl/100)*(1+(bt.open.pnl-(bt.feePct||0))/100)-1)*100).toFixed(2):bt.totalPnl), bh:_ex.bh, mdd:_ex.mdd, bar:_ex.bar, exp:_ex.exp });
     _plFeed(_plA, rows, bt);   /* [S1829] */
   }
-  if(perStock.length<3) return { ok:false, market:mk, reason:'유효 종목 3개 미만 — 네트워크·봉수 확인('+mk+')' };
+  if(perStock.length<3) return { ok:false, market:mk, reason:'셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 봉이 모자라거나 시세를 못 받았는지 확인('+mk+')' };
   const med=(a)=>{ if(!a.length) return null; const b=a.slice().sort((x,y)=>x-y), m=Math.floor(b.length/2); return b.length%2?b[m]:(b[m-1]+b[m])/2; };
   const agg=_poolAggExtras(_stratPoolAgg(allTrades, perStock), perStock), Rs=allTrades.map(t=>t.R), nR=Rs.length, pct=k=>nR?Math.round(allTrades.filter(t=>t.xr===k).length/nR*1000)/10:null;
   const rs={ n:nR, avg:nR?+(Rs.reduce((x,v)=>x+v,0)/nR).toFixed(2):null, med:nR?+(+med(Rs)).toFixed(2):null, win:nR?Math.round(Rs.filter(v=>v>0).length/nR*1000)/10:null, tp1:nR?Math.round(allTrades.filter(t=>t.tp1).length/nR*1000)/10:null };   /* R(ATR) 합침 — 측정(같은 길이 · 초록 중 아무 자리 대조)과 견주는 자 */
@@ -8844,7 +8846,7 @@ async function _srPoolRun(mk, tf, onProgress){
       tpi:(bt.open?+(((1+bt.totalPnl/100)*(1+(bt.open.pnl-(bt.feePct||0))/100)-1)*100).toFixed(2):bt.totalPnl), bh:_ex.bh, mdd:_ex.mdd, bar:_ex.bar, exp:_ex.exp });
     _plFeed(_plA, rows, bt);   /* [S1829] */
   }
-  if(perStock.length<3) return { ok:false, market:mk, reason:'유효 종목 3개 미만 — 네트워크·봉수 확인('+mk+')' };
+  if(perStock.length<3) return { ok:false, market:mk, reason:'셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 봉이 모자라거나 시세를 못 받았는지 확인('+mk+')' };
   const med=(a)=>{ if(!a.length) return null; const b=a.slice().sort((x,y)=>x-y), m=Math.floor(b.length/2); return b.length%2?b[m]:(b[m-1]+b[m])/2; };
   const agg=_poolAggExtras(_stratPoolAgg(allTrades, perStock), perStock), Rs=allTrades.map(t=>t.R), nR=Rs.length, pct=k=>nR?Math.round(allTrades.filter(t=>t.xr===k).length/nR*1000)/10:null;
   const rs={ n:nR, avg:nR?+(Rs.reduce((x,v)=>x+v,0)/nR).toFixed(2):null, med:nR?+(+med(Rs)).toFixed(2):null, tp:pct('tp'), sl:pct('sl'), tm:pct('tm'), end:pct('end'), cap:pct('cap') /* [S1844] */, tlx:pct('tlx') /* [S1904] */, ...(_srXOf(ic).t?{ trl:pct('trl') }:{}) /* [S1905] */ };   /* R 합침 — 측정(근처 아무 선 · 같은 규칙 대조)과 견주는 자 */
@@ -10324,7 +10326,7 @@ async function _trendBatchRun(mk, tf, onProgress){
     await _trendBatchSleep(_snapCodes?0:12);   /* [S1796] 스냅이면 쉼 0(터틀과 같음) · 라이브는 조회 간격 12ms 그대로 */
   }
   // ⚠구 사다리는 '기준선 설정에서 거래가 난 종목'을 셌다. 지금은 거래 0건도 사실이므로(전략 조합과 같은 문법) BT 성공 종목으로 센다.
-  if(perStock.length<3) return { ok:false, market:mk, reason:'유효 종목 3개 미만 — 네트워크 확인('+mk+')'+(xmFail?(' · 재료 조건 산출 실패 '+xmFail+'종'):'') };
+  if(perStock.length<3) return { ok:false, market:mk, reason:'셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 시세를 못 받았는지 확인('+mk+')'+(xmFail?(' · 재료 조건 산출 실패 '+xmFail+'종'):'') };
   const med=function(a){ if(!a.length) return null; const b=a.slice().sort(function(x,y){return x-y;}); const m=Math.floor(b.length/2); return b.length%2?b[m]:(b[m-1]+b[m])/2; };
   const agg=_poolAggExtras(_stratPoolAgg(allTrades, perStock), perStock);   // [S1406] 집계는 🧪 전략 조합과 같은 함수 — 두 탭이 같은 자를 쓴다 · [S1529] 중앙값 4종도 같은 함수
   _plA.C=_vc?_vdCtlFin(_vc):null;   /* [S1851] 🎲 대조 값 → pl.c */
@@ -10662,6 +10664,8 @@ function _trendDetailInner(bt,cfg,ctx){
     ? `<div style="${_subStyle}">🔀 레짐 라우팅 · ${cfg.s}MA×${cfg.l}MA · 진입 ${cfg.nextOpen?'다음봉 시가':'종가'} · ${_hybRouteText(ctx.market,'sub')} · 청산=데드크로스 ∪ 가짜반등${nm}</div>`
     : bt._recipe
     ? `<div style="${_subStyle}">📊 정배열 레시피 · 진입 ${cfg.nextOpen?'다음봉 시가':'종가'} · 청산=${cfg.s}MA×${cfg.l}MA 데드크로스${nm}</div>`
+    : (bt._ict||bt._turtle||bt._st||bt._sr)   // [S2031] 자기 엔진 탭 — MA 글이 잘못 붙던 것
+    ? `<div style="${_subStyle}">${_sxTabName(bt._ict?'ict':bt._turtle?'turtle':bt._st?'st':'sr')}${nm}</div>`
     : `<div style="${_subStyle}">${_axPair(cfg,'e',true)} 골든→데드 · 진입 ${cfg.nextOpen?'다음봉 시가':'종가'} ${auxOn.length?` · 구 조건칩: ${auxLbl} (최근${cfg.n}봉)`:''}${sellLbl?` · 매도(OR): ${sellLbl}`:''}${nm}</div>`;
   if(!bt || (bt.totalTrades===0 && !bt.open)) return head+sub+'<div style="font-size:12px;color:var(--text3);text-align:center;padding:24px 0">조건을 만족하는 거래가 없어요. 보조지표를 줄이거나 N봉을 늘려보세요.</div>';
   const INIT=1000000; let eq=1; const balAfter=[];
@@ -12072,7 +12076,7 @@ var _SB_BLOCKS = [
                                      : ('내린 날 중 낙폭 '+(cP>=50?('하위 '+(100-cP)):('상위 '+cP))+'%'))),
         note:(_cnt!=null?((cNow>0?'오른 날':'내린 날')+' '+sameA.length+'일 중 '+(_cnt===0?('오늘보다 더 '+(cNow>0?'오른':'내린')+' 날은 <b>없었습니다</b>. ')
                       :('<b>'+_cnt+'일</b>만 오늘보다 더 '+(cNow>0?'올랐':'내렸')+'습니다. '))):'')
-             +'600봉에서 오른 날 '+upA.length+'일 · 내린 날 '+dnA.length+'일이었습니다.'});
+             +C.n+'봉에서 오른 날 '/* [S2031] */+upA.length+'일 · 내린 날 '+dnA.length+'일이었습니다.'});
       out.push({kind:'bar',label:'하루 움직인 폭',nowTxt:_sbNum(rNow,2)+'%',baseTxt:_sbNum(_sbMed(rng),2)+'%',pctl:_sbPctl(rng,rNow),n:rng.length,
         note:'고가와 저가의 차이입니다.'});
       out.push({kind:'bar',label:'거래대금',nowTxt:_sbAmt(aNow),baseTxt:_sbAmt(_sbMed(amt)),pctl:_sbPctl(amt,aNow),n:amt.length,
@@ -12214,7 +12218,7 @@ var _SB_BLOCKS = [
     }},
 
   { id:'event', col:'#059669', icon:'🔁', title:'자주 있던 일인가',
-    sub:'지난 600봉에서 몇 번이나 있었고, 그 뒤엔 어땠는지 셉니다.',
+    sub:'지난 봉에서 몇 번이나 있었고, 그 뒤엔 어땠는지 셉니다.',   // [S2031]
     calc:function(C){
       var out=[],i,gu=[0,0],gd=[0,0];
       for(i=1;i<C.n;i++){ var g=(C.op[i]-C.cl[i-1])/C.cl[i-1]*100;
@@ -15771,7 +15775,7 @@ async function _sxvFetchPool(mk, src){
     rowsList.push({ name:s.name, rows:rows2 });
     await _trendBatchSleep(10);
   }
-  if(rowsList.length < 3){ resEl.innerHTML = _sxvHint('유효 종목 3개 미만 — 네트워크 확인(' + mk + ')'); return; }
+  if(rowsList.length < 3){ resEl.innerHTML = _sxvHint('셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 시세를 못 받았는지 확인(' + mk + ')'); return; }
   rowsList._capped = capped; rowsList._listTotal = list.length; rowsList._skipped = skipped;
   _sxvData[src + '_' + mk] = rowsList;   // 캐시 — 이후 토글은 재fetch 없이 즉시
   if(_sxvSrc === src){ resEl.innerHTML = _sxvResultHtml(); }   // 여전히 이 출처면 결과 렌더
@@ -18947,7 +18951,7 @@ async function _btDiscrimBracket(mk, source, onProgress){
     if(_used) stocksUsed++;
     await _trendBatchSleep(10);
   }
-  if(stocksUsed<3) return { ok:false, reason:'유효 종목 3개 미만 — 네트워크 확인', excluded:excluded };
+  if(stocksUsed<3) return { ok:false, reason:'셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 시세를 못 받았는지 확인', excluded:excluded };
   return { ok:true, entries:entries, excluded:excluded };
 }
 // ═══════════ [S994] 위험필터 실효성 측정 — 안전필터+BT게이트 통합 대비 ═══════════
@@ -19027,7 +19031,7 @@ async function _riskMeasureBracket(mk, source, onProgress){
     if(_used) stocksUsed++;
     await _trendBatchSleep(10);
   }
-  if(stocksUsed<3) return { ok:false, reason:'유효 종목 3개 미만 — 네트워크 확인' };
+  if(stocksUsed<3) return { ok:false, reason:'셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 시세를 못 받았는지 확인' };
   return { ok:true, entries:entries, stocksUsed:stocksUsed };
 }
 function _riskMeasureAgg(entries){
@@ -19592,7 +19596,7 @@ async function _snapCreate(mode, vintage){
     var ld=(rows[rows.length-1]&&rows[rows.length-1].date)?String(rows[rows.length-1].date):''; if(ld>maxDate) maxDate=ld;
     n++; await _trendBatchSleep(10);
   }
-  if(n<3){ if(el) el.innerHTML='유효 종목 3개 미만 — 네트워크 확인'; return; }
+  if(n<3){ if(el) el.innerHTML='셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 시세를 못 받았는지 확인'; return; }
   var dt=(maxDate||new Date().toISOString().slice(0,10)).replace(/[^0-9]/g,'').slice(0,8);
   var fname='snap_'+mk+(_oos?'_oos':'')+(_uni?'_union':'')+(_vin?'_vin':'')+'_'+dt+'.json';   // [S1048] OOS는 _oos · [S1076] 빈티지 _vin · [S1078] 합집합 _union
   var snap={ kind:'sx_candle_snapshot', ver:1, mkt:mk, tf:'day', baseDate:maxDate, vintage:_vin, created:new Date().toISOString(), build:(window.SX_BUILD||''), poolKind:(_uni?'union':(_oos?'oos':'disc')), poolName:(_uni?'발굴+OOS 합집합':(_oos?'OOS(홀드아웃)':'발굴풀(대형)'))+(_vin?' · 빈티지 '+_vin:''), n:n, excluded:excluded, fields:['date','open','high','low','close','volume'], stocks:stocks };   // [S1076] vintage 자기서술
@@ -19873,7 +19877,7 @@ async function _btGateAuditBracket(mk, source, onProgress){
     if(_used) stocksUsed++;
     await _trendBatchSleep(10);
   }
-  if(stocksUsed<3) return { ok:false, reason:'유효 종목 3개 미만 — 네트워크 확인', excluded:excluded };
+  if(stocksUsed<3) return { ok:false, reason:'셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 시세를 못 받았는지 확인', excluded:excluded };
   return { ok:true, weak:weak, strong:strong, excluded:excluded };
 }
 async function _btGateAuditRun(mode){
@@ -20008,7 +20012,7 @@ async function _recipeOverlapBracket(mk, source, onProgress){
     if(_used) stocksUsed++;
     await _trendBatchSleep(10);
   }
-  if(stocksUsed<3) return { ok:false, reason:'유효 종목 3개 미만 — 네트워크 확인', excluded:excluded };
+  if(stocksUsed<3) return { ok:false, reason:'셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 시세를 못 받았는지 확인', excluded:excluded };
   return { ok:true, agg:agg, stocksUsed:stocksUsed, excluded:excluded };
 }
 async function _recipeOverlapRun(){
@@ -20118,7 +20122,7 @@ async function _recipeProfileBracket(mk, sources, onProgress){
     if(used) stocksUsed++;
     await _trendBatchSleep(10);
   }
-  if(stocksUsed<3) return { ok:false, reason:'유효 종목 3개 미만 — 네트워크 확인' };
+  if(stocksUsed<3) return { ok:false, reason:'셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 시세를 못 받았는지 확인' };
   return { ok:true, agg:agg, base:base, stocksUsed:stocksUsed, excluded:excluded };
 }
 async function _recipeProfileRun(){
@@ -20254,7 +20258,7 @@ async function _entryTimingBracket(mk, sources, onProgress){
     if(used) stocksUsed++;
     await _trendBatchSleep(10);
   }
-  if(stocksUsed<3) return { ok:false, reason:'유효 종목 3개 미만 — 네트워크 확인' };
+  if(stocksUsed<3) return { ok:false, reason:'셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 시세를 못 받았는지 확인' };
   return { ok:true, agg:agg, col:col, HZ:HZ, VAR:VAR, stocksUsed:stocksUsed, totalSig:totalSig, excluded:excluded };
 }
 async function _entryTimingRun(){
@@ -20523,7 +20527,7 @@ async function _gridBracket(mk, sources, onProgress){
     }
     if(used) stocksUsed++; await _trendBatchSleep(10);
   }
-  if(stocksUsed<3) return {ok:false,reason:'유효 종목 3개 미만 — 네트워크 확인'};
+  if(stocksUsed<3) return {ok:false,reason:'셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 시세를 못 받았는지 확인'};
   return {ok:true, grid:grid, SHORTS:SHORTS, LONGS:LONGS, HZ:HZ, stocksUsed:stocksUsed, totalSig:totalSig};
 }
 async function _gridRun(){
@@ -20629,7 +20633,7 @@ async function _persistBracket(mk, sources, onProgress, opts){ opts=opts||{};   
     }
     if(_used) stocksUsed++; await _trendBatchSleep(10);
   }
-  if(stocksUsed<3) return {ok:false,reason:'유효 종목 3개 미만 — 네트워크 확인'};
+  if(stocksUsed<3) return {ok:false,reason:'셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 시세를 못 받았는지 확인'};
   return {ok:true, entries:entries, stocksUsed:stocksUsed, bullBars:bullBars, HZ:HZ};
 }
 function _persistAgg(res){
@@ -20954,7 +20958,7 @@ async function _recipeContamBracket(mk, sources, onProgress){
     if(used) stocksUsed++;
     await _trendBatchSleep(10);
   }
-  if(stocksUsed<3) return { ok:false, reason:'유효 종목 3개 미만 — 네트워크 확인' };
+  if(stocksUsed<3) return { ok:false, reason:'셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 시세를 못 받았는지 확인' };
   return { ok:true, agg:agg, stocksUsed:stocksUsed };
 }
 async function _recipeContamRun(){
@@ -21184,7 +21188,7 @@ async function _recipeCompanionBracket(mk, sources, onProgress){
     if(used) stocksUsed++;
     await _trendBatchSleep(10);
   }
-  if(stocksUsed<3) return { ok:false, reason:'유효 종목 3개 미만 — 네트워크 확인' };
+  if(stocksUsed<3) return { ok:false, reason:'셀 수 있는 종목이 3개보다 적음 — 목록에 종목을 더 담거나, 시세를 못 받았는지 확인' };
   return { ok:true, agg:agg, stocksUsed:stocksUsed };
 }
 async function _recipeCompanionRun(){
@@ -24420,7 +24424,7 @@ async function _cvPoolBracket(mk, source, onProgress){
     else { skipped++; excluded.push({ name:s.name, code:s.code, reason:(R&&R.reason)?R.reason:'재계산 실패' }); }   // [S713]
     await _trendBatchSleep(12);
   }
-  if(stocksUsed<3) return { ok:false, reason:'유효 종목 3개 미만('+mk+' '+(source==='watch'?'관심':'대표')+') — 네트워크 확인', excluded:excluded };
+  if(stocksUsed<3) return { ok:false, reason:'셀 수 있는 종목이 3개보다 적음('+mk+' '+(source==='watch'?'관심':'대표')+') — 목록에 종목을 더 담거나, 시세를 못 받았는지 확인', excluded:excluded };
   var P=SXVVAL.pool(records);
   if(!P||!P.ok) return P||{ok:false,reason:'집계 실패'};
   if(SXVVAL.ablateIC){ try{
@@ -28584,7 +28588,7 @@ function _renderInvestorRow(inv){
   const iSeg = _seg('기관', inv.instNetBuy, inv.instNetBuyDays);
   if(!fSeg && !iSeg){ el.innerHTML=''; return; }
   el.innerHTML = `<div style="font-size:10px;letter-spacing:-.2px;line-height:1.45">`
-    + `<span style="font-size:8px;color:var(--text3);font-weight:600">당일 순매수 </span>`
+    + `<span style="font-size:8px;color:var(--text3);font-weight:600">${inv.asOf ? inv.asOf.slice(4,6).replace(/^0/,'')+'/'+inv.asOf.slice(6,8).replace(/^0/,'')+' 순매수' : '최근 순매수'} </span>`   // [S2031] 장중엔 어제까지의 값이라 날짜를 적음
     + fSeg + (fSeg&&iSeg?`<span style="color:var(--text3)"> · </span>`:'') + iSeg
     + `</div>`;
 }
@@ -29887,7 +29891,7 @@ function renderAnalysisResult(stock, scores, indicators, qs, analTime, sectorItp
       <div class="anal-row"><span class="al">시가총액</span><span class="ar">${_isUsStock(stock) ? fmtUsMCap(stock) : formatMCap(stock.marketCap)}</span></div>
       ${basicItp&&basicItp.marketCap?`<div class="itp-card show" style="margin-top:2px;margin-bottom:6px"><div>${basicItp.marketCap.text}</div></div>`:''}
       ${_isUsStock(stock) && stock._marketCapKrwDisplay ? `<div class="anal-row"><span class="al" style="font-size:10px;color:var(--text3)">원화 환산</span><span class="ar" style="font-size:11px;color:var(--text2)">${stock._marketCapKrwDisplay}</span></div>` : ''}
-      <div class="anal-row"><span class="al">현재가</span><span class="ar">${_isUsStock(stock) ? fmtUsPrice(stock.price||0) : formatKRW(stock.price||0)}</span></div>
+      <div class="anal-row"><span class="al">현재가</span><span class="ar">${_isUsStock(stock) ? fmtUsPrice(stock.price||0) : (stock.price > 0 ? stock.price.toLocaleString('ko-KR',{maximumFractionDigits:8})+'원' : '—') /* [S2031] 만원 단위로 뭉치지 않음 */}</span></div>
       <div class="anal-row"><span class="al">등락률</span><span class="ar" style="color:${_sxChg(stock.changeRate).color}">${_sxChg(stock.changeRate).txt}</span></div>${''/* [S1025] 등락률=시세 등락 SSOT(_sxChg): ▲/▼·한국식 색(상승빨/하락파) */}
       ${basicItp&&basicItp.changeRate?`<div class="itp-card show" style="margin-top:2px;margin-bottom:6px"><div>${basicItp.changeRate.text}</div></div>`:''}
       <div class="anal-row"><span class="al">거래량</span><span class="ar">${(stock.volume||0).toLocaleString()}</span></div>
@@ -31246,6 +31250,7 @@ async function _fetchMultiTfBackground(stock){
                         //   공급 실측(005930: 438봉). 주·월 모두 _btTargetBars(400) 경유로 S1230-P4 정합 회복.
                         //   ⚠ 배포 순서: workers_v9.js 먼저 — 구워커에 월400을 던지면 35봉 증상 재현.
                         : ((k==='60m' || k==='240m') && (mkt==='kr' || mkt==='us')) ? ((typeof _btTargetBars==='function')?_btTargetBars(mkt,k):600)   // [S1978] 🔁 KR · US 60분 미리 받기 = 칩 누를 때와 같은 봉 수(600 · 야후 60분봉은 봉 수를 늘려도 한 번 받기 · 한투 키 조건 걷음 — S1969 뒤 KR 60분은 야후) · 사용자 2026-12-04 21:02 '2번 추천대로 할게' · 코인 분봉 · 일봉은 아래 옛 줄 그대로(업비트 200봉씩 · S1230-P4) · [S2015] 📈 KR · US 4시간도 칩 누를 때와 같은 봉 수(야후 60분 한 번 받기 · KR 은 일봉 한 번 더)
+                        : (k==='day' && typeof _btTargetBars==='function') ? _btTargetBars(mkt,k)   // [S2031] 주봉을 보다 종목을 열면 일봉을 200봉으로 받아 5축 값이 달랐음
                         : ((mkt==='kr' && window._kisEnabled) ? 500 : 200);
 
   // 기본 TF는 runAnalysis에서 처리하므로 제외
